@@ -2,3 +2,5 @@ pymupdf
 tiktoken
 sentence-transformers
 chromadb
+Pillow
+pytesseract
