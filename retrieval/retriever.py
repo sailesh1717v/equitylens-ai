@@ -10,13 +10,17 @@ def search_documents(query, top_k=3, company=None, financial_year=None):
         raise ValueError("top_k must be greater than zero")
     query_embedding = generate_embedding(query)
 
-    filters = {}
+    filters = []
 
     if company:
-        filters["company"] = company
+        filters.append({
+            "company": {"$eq": company}
+        })
 
     if financial_year:
-        filters["financial_year"] = financial_year
+        filters.append({
+            "financial_year": {"$eq": financial_year}
+        })
 
     query_args = {
         "query_embeddings": [query_embedding.tolist()],
@@ -24,7 +28,10 @@ def search_documents(query, top_k=3, company=None, financial_year=None):
     }
 
     if filters:
-        query_args["where"] = filters
+        if len(filters) == 1:
+            query_args["where"] = filters[0]
+        else:
+            query_args["where"] = {"$and": filters}
 
     if collection.count() == 0:
         return []

@@ -15,7 +15,7 @@ def store_chunks(chunks, embeddings):
     if not chunks:
         return
 
-    collection.add(
+    collection.upsert(
         ids=[
             f'{chunk["document_name"]}_{chunk["chunk_id"]}'
             for chunk in chunks
