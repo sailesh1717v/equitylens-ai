@@ -2,37 +2,55 @@
 
 An AI-assisted document intelligence project for exploring and retrieving information from Indian equity-market financial documents.
 
-EquityLens AI currently focuses on the document-ingestion and semantic-retrieval foundation: extracting text from PDF reports, splitting it into overlapping chunks, generating embeddings, and storing searchable vectors with company and financial-year metadata.
+EquityLens AI is currently focused on the foundations of a financial-document retrieval system: PDF text extraction, token-based chunking, semantic embeddings, persistent vector storage, and metadata-filtered retrieval.
 
-> **Project status:** Early development. The repository currently contains the ingestion, embedding, vector-storage, and retrieval components. A complete financial-analysis or investment-advisory application is not yet implemented.
+> **Project status:** Early development. The repository contains working building blocks for document ingestion and semantic retrieval. It is not yet a complete financial-analysis platform, investment-advisory product, or deployed application.
 
-## Core capabilities
+## Overview
 
-- **PDF extraction** — extracts page-level text from PDF documents with PyMuPDF.
-- **Text chunking** — creates token-based chunks with configurable size and overlap using tiktoken.
-- **Semantic embeddings** — encodes text with the `all-MiniLM-L6-v2` Sentence Transformers model.
-- **Vector persistence** — stores document chunks, embeddings, and metadata in a local ChromaDB collection.
-- **Metadata-aware retrieval** — searches relevant chunks and optionally filters by company and financial year.
+The current pipeline is designed to:
+
+1. Extract page-level text from PDF reports.
+2. Split extracted text into overlapping token-based chunks.
+3. Generate vector embeddings for each chunk.
+4. Store text, embeddings, and document metadata in ChromaDB.
+5. Retrieve relevant chunks using semantic similarity and optional metadata filters.
+
+## Technology stack
+
+| Component | Technology | Purpose |
+|---|---|---|
+| PDF processing | PyMuPDF | Extract text from PDF pages |
+| Tokenization | tiktoken | Create token-based text chunks |
+| Embeddings | Sentence Transformers | Generate semantic vectors |
+| Embedding model | `all-MiniLM-L6-v2` | Encode document text and queries |
+| Vector database | ChromaDB | Persist and search embeddings |
+| Language | Python | Application logic |
 
 ## Architecture
 
 ```text
-PDF financial document
-        |
-        v
-  PDF Loader (PyMuPDF)
-        |
-        v
-  Text Chunker (tiktoken)
-        |
-        v
-  Embedding Model (Sentence Transformers)
-        |
-        v
-  Vector Store (ChromaDB)
-        |
-        v
-  Retriever (semantic search + metadata filters)
+                 Financial PDF
+                       |
+                       v
+              PDF text extraction
+                  (PyMuPDF)
+                       |
+                       v
+                Text chunking
+                  (tiktoken)
+                       |
+                       v
+              Embedding generation
+          (Sentence Transformers)
+                       |
+                       v
+                Vector storage
+                  (ChromaDB)
+                       |
+                       v
+               Semantic retrieval
+          (query + metadata filters)
 ```
 
 ## Repository structure
@@ -41,16 +59,22 @@ PDF financial document
 equitylens-ai/
 ├── ingestion/
 │   ├── __init__.py
-│   ├── embedding_model.py
 │   ├── pdf_loader.py
-│   ├── retriever.py
-│   ├── text_chunker.py
-│   ├── vector_store.py
+│   └── text_chunker.py
+├── retrieval/
+│   ├── __init__.py
+│   └── retriever.py
+├── storage/
+│   ├── __init__.py
+│   ├── embedding_model.py
+│   └── vector_store.py
+├── tests/
+│   ├── __init__.py
 │   ├── test_chunker.py
 │   ├── test_embedding.py
 │   ├── test_retriever.py
 │   └── test_vector_store.py
-├── data/                 # Local input documents and vector database (not tracked)
+├── data/                  # Local PDFs and ChromaDB data (not tracked)
 ├── .gitignore
 ├── main.py
 ├── requirements.txt
@@ -72,13 +96,13 @@ cd equitylens-ai
 python -m venv .venv
 ```
 
-macOS / Linux:
+**macOS / Linux**
 
 ```bash
 source .venv/bin/activate
 ```
 
-Windows PowerShell:
+**Windows PowerShell**
 
 ```powershell
 .venv\\Scripts\\Activate.ps1
@@ -91,30 +115,40 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 4. Add a PDF document
+### 4. Add a sample PDF
 
-Place a text-based PDF at:
+Create the local input directory and place a text-based PDF at:
 
 ```text
 data/raw/equitylens_sample.pdf
 ```
 
-The `data/raw/` directory is intentionally excluded from version control. Create it locally if it does not exist.
+The `data/` directory is local working data and is intentionally excluded from version control.
 
-### 5. Run the current PDF extraction example
+### 5. Run PDF text extraction
 
 ```bash
 python main.py
 ```
 
-The current `main.py` example loads the sample PDF and prints extracted page text. The chunking, embedding, storage, and retrieval modules can also be exercised through their corresponding scripts in `ingestion/`.
+The current entry point loads the sample PDF and prints the extracted text page by page.
 
-## Example: semantic retrieval
+## Working with the modules
 
-The retrieval module exposes:
+The repository currently exposes separate components:
+
+- **PDF loading:** `ingestion.pdf_loader.load_pdf`
+- **Text chunking:** `ingestion.text_chunker.chunk_pages`
+- **Embedding generation:** `storage.embedding_model.generate_embedding`
+- **Vector persistence:** `storage.vector_store.store_chunks`
+- **Semantic retrieval:** `retrieval.retriever.search_documents`
+
+### Retrieval example
+
+After documents have been added to the local ChromaDB collection:
 
 ```python
-from ingestion.retriever import search_documents
+from retrieval.retriever import search_documents
 
 results = search_documents(
     query="How did the company's revenue perform?",
@@ -124,44 +158,60 @@ results = search_documents(
 )
 
 for result in results:
-    print(result["text"])
-    print(result["metadata"])
-    print(result["distance"])
+    print("Text:", result["text"])
+    print("Metadata:", result["metadata"])
+    print("Distance:", result["distance"])
 ```
 
-This example assumes that documents have already been ingested into the local ChromaDB collection.
+The company and financial-year filters are optional. The collection is stored locally at `data/chroma_db/`.
 
-## Local data and privacy
+## Test and example scripts
 
-The following local artifacts are excluded from Git:
+The files under `tests/` are currently executable scripts that exercise individual components. They are not yet structured as an automated `pytest` test suite.
+
+Run them from the repository root:
+
+```bash
+python -m tests.test_chunker
+python -m tests.test_embedding
+python -m tests.test_vector_store
+python -m tests.test_retriever
+```
+
+The PDF-dependent scripts require the sample file at `data/raw/equitylens_sample.pdf`. Run the vector-store script before the retrieval script if you want to query the sample document. The embedding model may download its model files on first use.
+
+## Data handling
+
+The repository's `.gitignore` excludes local and sensitive artifacts, including:
 
 - Environment files such as `.env` and `key.env`
 - Python virtual environments and cache files
-- Raw PDF documents under `data/raw/`
+- Raw PDFs under `data/raw/`
 - The persistent ChromaDB database under `data/chroma_db/`
 
-Do not commit API keys, credentials, private financial documents, or generated local databases.
+Never commit API keys, credentials, private financial documents, or generated local databases.
 
-## Current limitations
+## Current scope and limitations
 
-- The current entry point demonstrates PDF text extraction; it is not yet a complete end-to-end ingestion command.
-- The repository does not currently include a user interface or API.
-- Retrieval depends on documents being added to the local vector collection first.
-- The project does not provide verified financial recommendations or investment advice.
+- The current `main.py` demonstrates PDF text extraction; it does not yet run the complete ingestion pipeline.
+- Ingestion, embedding, storage, and retrieval are available as separate modules and scripts.
+- A user interface, public API, and deployment workflow are not currently included.
+- Retrieval requires documents to be ingested into the local vector collection first.
+- Results are retrieved document passages, not independently verified financial conclusions or investment recommendations.
 
-## Planned development
+## Potential next steps
 
-- Build a repeatable end-to-end document ingestion pipeline.
-- Add automated unit tests and test fixtures.
-- Improve document parsing and metadata validation.
-- Add an application/API layer for querying financial documents.
-- Evaluate retrieval quality with representative financial questions.
+- Add a single repeatable command for end-to-end document ingestion.
+- Convert the example scripts into isolated automated tests with fixtures.
+- Add validation for document metadata and duplicate ingestion.
+- Evaluate retrieval quality using representative financial questions.
+- Build an application/API layer around the retrieval pipeline.
 
 ## Author
 
 **Sai Sailesh**  
-GitHub: [@sailesh1717v](https://github.com/sailesh1717v)
+[GitHub: @sailesh1717v](https://github.com/sailesh1717v)
 
 ---
 
-This project is a software-development and learning project. Always verify information against original filings and reports.
+*EquityLens AI is a software-development project. Verify financial information against original company filings and reports.*
