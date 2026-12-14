@@ -3,13 +3,32 @@ from ingestion.text_chunker import chunk_pages
 from storage.embedding_model import generate_embedding
 from storage.vector_store import store_chunks,get_collection_count
 from retrieval.retriever import search_documents
+from ingestion.document_validator import detect_file_type
+from ingestion.document_validator import detect_file_type
+from ingestion.image_loader import load_image
 
 def main():
-    file_path = "data/raw/equitylens_sample.pdf"
-    pages = load_pdf(file_path)
+    file_path = "data/raw/financial_report_fixed.png"
+    validation = detect_file_type(file_path)
+
+    if validation["status"] == "rejected":
+        print(f"File rejected: {validation['reason']}")
+        return
+
+    if validation["file_type"] == "image":
+        print("Image detected. Image processing will be supported in a future step.")
+        pages = load_image(file_path)
+
+    elif validation["file_type"] == "pdf":
+        print("PDF detected. Starting document processing...")
+        pages = load_pdf(file_path)
+
+    else:
+        print("Unsupported file type.")
+        return
 
     if not pages:
-        raise ValueError("No readable text found in the PDF.")
+        raise ValueError("No readable text found in the document.")
     
     print(f"Pages extracted: {len(pages)}")
 
@@ -17,7 +36,7 @@ def main():
         pages,
         company = "Sample Technology Services Ltd.",
         financial_year = "FY2025",
-        document_name = "equitylens_sample.pdf"
+        document_name = file_path.split("/")[-1]
     )
     print(f"Chunk created: {len(chunks)}")
 
