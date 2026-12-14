@@ -2,55 +2,68 @@
 
 An AI-assisted document intelligence project for exploring and retrieving information from Indian equity-market financial documents.
 
-EquityLens AI is currently focused on the foundations of a financial-document retrieval system: PDF text extraction, token-based chunking, semantic embeddings, persistent vector storage, and metadata-filtered retrieval.
+EquityLens AI is being developed as a document-processing and semantic-search pipeline. It currently supports PDF text extraction, OCR for PNG/JPEG images, token-based chunking, semantic embeddings, duplicate-document detection, persistent vector storage, and metadata-filtered retrieval.
 
-> **Project status:** Early development. The repository contains working building blocks for document ingestion and semantic retrieval. It is not yet a complete financial-analysis platform, investment-advisory product, or deployed application.
+> **Project status:** Early development. The repository contains ingestion and retrieval components with a command-line workflow. It is not a deployed financial-analysis platform or investment-advisory product.
 
-## Overview
+## Features
 
-The current pipeline is designed to:
-
-1. Extract page-level text from PDF reports.
-2. Split extracted text into overlapping token-based chunks.
-3. Generate vector embeddings for each chunk.
-4. Store text, embeddings, and document metadata in ChromaDB.
-5. Retrieve relevant chunks using semantic similarity and optional metadata filters.
+- **File validation:** Identifies supported PDF, PNG, and JPEG files using file signatures.
+- **PDF extraction:** Extracts text page by page using PyMuPDF.
+- **Image OCR:** Extracts text from images using Pillow and Tesseract through pytesseract.
+- **Text chunking:** Splits extracted text into overlapping token-based chunks using tiktoken.
+- **Semantic embeddings:** Generates vectors with the `all-MiniLM-L6-v2` Sentence Transformers model.
+- **Duplicate detection:** Uses a normalized SHA-256 content hash to skip documents with matching extracted text.
+- **Vector storage:** Persists chunks and metadata in ChromaDB.
+- **Semantic retrieval:** Searches relevant passages with optional company and financial-year filters.
 
 ## Technology stack
 
 | Component | Technology | Purpose |
 |---|---|---|
-| PDF processing | PyMuPDF | Extract text from PDF pages |
-| Tokenization | tiktoken | Create token-based text chunks |
-| Embeddings | Sentence Transformers | Generate semantic vectors |
-| Embedding model | `all-MiniLM-L6-v2` | Encode document text and queries |
-| Vector database | ChromaDB | Persist and search embeddings |
 | Language | Python | Application logic |
+| PDF processing | PyMuPDF | Page-level PDF text extraction |
+| Image processing | Pillow | Image loading and conversion |
+| OCR | Tesseract + pytesseract | Text extraction from images |
+| Tokenization | tiktoken | Token-based text chunking |
+| Embeddings | Sentence Transformers | Semantic vector generation |
+| Embedding model | `all-MiniLM-L6-v2` | Text and query embeddings |
+| Vector database | ChromaDB | Persistent storage and similarity search |
 
 ## Architecture
 
 ```text
-                 Financial PDF
+                PDF / PNG / JPEG
                        |
                        v
-              PDF text extraction
-                  (PyMuPDF)
+                File validation
+                       |
+             +---------+---------+
+             |                   |
+             v                   v
+        PDF extraction        Image OCR
+         (PyMuPDF)       (Pillow + Tesseract)
+             |                   |
+             +---------+---------+
                        |
                        v
-                Text chunking
-                  (tiktoken)
+                 Text chunking
+                   (tiktoken)
                        |
                        v
               Embedding generation
-          (Sentence Transformers)
+            (Sentence Transformers)
                        |
                        v
-                Vector storage
-                  (ChromaDB)
+             Duplicate content check
+                 (SHA-256)
+                       |
+                       v
+                 ChromaDB
                        |
                        v
                Semantic retrieval
-          (query + metadata filters)
+             (query + metadata filters)
 ```
 
 ## Repository structure
@@ -59,6 +72,8 @@ The current pipeline is designed to:
 equitylens-ai/
 ├── ingestion/
 │   ├── __init__.py
+│   ├── document_validator.py
+│   ├── image_loader.py
 │   ├── pdf_loader.py
 │   └── text_chunker.py
 ├── retrieval/
@@ -71,10 +86,11 @@ equitylens-ai/
 ├── tests/
 │   ├── __init__.py
 │   ├── test_chunker.py
+│   ├── test_document_validator.py
 │   ├── test_embedding.py
 │   ├── test_retriever.py
 │   └── test_vector_store.py
-├── data/                  # Local PDFs and ChromaDB data (not tracked)
+├── data/                  # Local input files and ChromaDB data
 ├── .gitignore
 ├── main.py
 ├── requirements.txt
@@ -108,44 +124,56 @@ source .venv/bin/activate
 .venv\\Scripts\\Activate.ps1
 ```
 
-### 3. Install dependencies
+### 3. Install Python dependencies
 
 ```bash
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 4. Add a sample PDF
+### 4. Install the Tesseract OCR engine
 
-Create the local input directory and place a text-based PDF at:
+The Python package `pytesseract` is a wrapper; the Tesseract executable must also be installed and available on your system PATH.
 
-```text
-data/raw/equitylens_sample.pdf
-```
+- **macOS:** `brew install tesseract`
+- **Ubuntu/Debian:** `sudo apt install tesseract-ocr`
+- **Windows:** Install Tesseract OCR and ensure its installation directory is available on PATH.
 
-The `data/` directory is local working data and is intentionally excluded from version control.
-
-### 5. Run PDF text extraction
+Verify the installation:
 
 ```bash
-python main.py
+tesseract --version
 ```
 
-The current entry point loads the sample PDF and prints the extracted text page by page.
+See the [pytesseract installation notes](https://pypi.org/project/pytesseract/) for platform-specific details.
 
-## Working with the modules
+### 5. Add a document
 
-The repository currently exposes separate components:
+Place your PDF, PNG, or JPEG file in `data/raw/`. This directory is excluded from Git so local financial documents are not committed.
 
-- **PDF loading:** `ingestion.pdf_loader.load_pdf`
-- **Text chunking:** `ingestion.text_chunker.chunk_pages`
-- **Embedding generation:** `storage.embedding_model.generate_embedding`
-- **Vector persistence:** `storage.vector_store.store_chunks`
-- **Semantic retrieval:** `retrieval.retriever.search_documents`
+### 6. Run the application
 
-### Retrieval example
+Pass the document path as an argument:
 
-After documents have been added to the local ChromaDB collection:
+```bash
+python main.py data/raw/your_report.pdf
+```
+
+For an image:
+
+```bash
+python main.py data/raw/your_report.png
+```
+
+If no path is supplied, the application looks for `data/raw/financial_report_fixed.png`.
+
+The current command-line workflow validates the file, extracts text, chunks it, generates embeddings, stores the chunks (skipping matching document content), and prompts for a question.
+
+**Current metadata note:** Company and financial-year metadata are placeholders in `main.py`. Update these values before processing documents from another company or financial year.
+
+## Using semantic retrieval
+
+After documents have been ingested into the local ChromaDB collection, you can call the retrieval module directly:
 
 ```python
 from retrieval.retriever import search_documents
@@ -163,22 +191,26 @@ for result in results:
     print("Distance:", result["distance"])
 ```
 
-The company and financial-year filters are optional. The collection is stored locally at `data/chroma_db/`.
+The company and financial-year filters are optional. The local ChromaDB database is stored under `data/chroma_db/`.
 
-## Test and example scripts
+## Tests and example scripts
 
-The files under `tests/` are currently executable scripts that exercise individual components. They are not yet structured as an automated `pytest` test suite.
+The document-validator and vector-store modules contain `unittest` test cases. Run them individually:
 
-Run them from the repository root:
+```bash
+python -m unittest tests.test_document_validator
+python -m unittest tests.test_vector_store
+```
+
+The other files in `tests/` are currently executable component examples and depend on the relevant local data or model/database setup:
 
 ```bash
 python -m tests.test_chunker
 python -m tests.test_embedding
-python -m tests.test_vector_store
 python -m tests.test_retriever
 ```
 
-The PDF-dependent scripts require the sample file at `data/raw/equitylens_sample.pdf`. Run the vector-store script before the retrieval script if you want to query the sample document. The embedding model may download its model files on first use.
+The embedding model may download its model files on first use. The vector-store tests use the local ChromaDB collection.
 
 ## Data handling
 
@@ -186,26 +218,27 @@ The repository's `.gitignore` excludes local and sensitive artifacts, including:
 
 - Environment files such as `.env` and `key.env`
 - Python virtual environments and cache files
-- Raw PDFs under `data/raw/`
+- Raw input files under `data/raw/`
 - The persistent ChromaDB database under `data/chroma_db/`
 
-Never commit API keys, credentials, private financial documents, or generated local databases.
+Do not commit API keys, credentials, private financial documents, or generated local databases.
 
 ## Current scope and limitations
 
-- The current `main.py` demonstrates PDF text extraction; it does not yet run the complete ingestion pipeline.
-- Ingestion, embedding, storage, and retrieval are available as separate modules and scripts.
-- A user interface, public API, and deployment workflow are not currently included.
-- Retrieval requires documents to be ingested into the local vector collection first.
-- Results are retrieved document passages, not independently verified financial conclusions or investment recommendations.
+- The command-line workflow extracts and indexes document text and retrieves relevant passages; it does not generate natural-language financial conclusions.
+- Company and financial-year metadata are currently hard-coded placeholders in `main.py`.
+- Image OCR quality depends on image clarity and the installed Tesseract language data.
+- Duplicate detection is based on normalized extracted text; documents with different OCR or extraction output may not be recognized as duplicates.
+- The project does not currently include a web interface, public API, deployment workflow, or automated evaluation of retrieval quality.
+- Retrieved passages should be checked against original company filings. They are not investment recommendations.
 
 ## Potential next steps
 
-- Add a single repeatable command for end-to-end document ingestion.
-- Convert the example scripts into isolated automated tests with fixtures.
-- Add validation for document metadata and duplicate ingestion.
+- Accept company and financial-year metadata as command-line inputs.
+- Add more isolated tests for OCR, chunking, retrieval, and end-to-end ingestion.
+- Add support for scanned PDFs and multi-page OCR.
 - Evaluate retrieval quality using representative financial questions.
-- Build an application/API layer around the retrieval pipeline.
+- Build an application/API layer around the ingestion and retrieval pipeline.
 
 ## Author
 
