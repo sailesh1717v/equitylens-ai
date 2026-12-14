@@ -1,4 +1,4 @@
-from ingestion.embedding_model import generate_embedding
+from storage.embedding_model import generate_embedding
 
 text = "The compant's revenue increased by 15% in FY2025."
 embedding=generate_embedding(text)

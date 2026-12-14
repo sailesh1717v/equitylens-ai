@@ -1,5 +1,5 @@
 
-from ingestion.retriever import search_documents
+from retrieval.retriever import search_documents
 
 query = "How did the company's revenue perform in FY2025?"
 

@@ -1,8 +1,8 @@
 
 from ingestion.pdf_loader import load_pdf
 from ingestion.text_chunker import chunk_pages
-from ingestion.embedding_model import generate_embedding
-from ingestion.vector_store import store_chunks, get_collection_count
+from storage.embedding_model import generate_embedding
+from storage.vector_store import store_chunks, get_collection_count
 
 file_path = "data/raw/equitylens_sample.pdf"
 

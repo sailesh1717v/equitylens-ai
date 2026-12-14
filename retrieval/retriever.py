@@ -1,6 +1,6 @@
 
-from ingestion.embedding_model import generate_embedding
-from ingestion.vector_store import collection
+from storage.embedding_model import generate_embedding
+from storage.vector_store import collection
 
 
 def search_documents(query, top_k=3, company=None, financial_year=None):
