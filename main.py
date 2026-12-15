@@ -71,9 +71,9 @@ def main():
 
     results = search_documents(
         query,
-        top_k=3,
-        company=company,
-        financial_year=financial_year,
+        top_k = 1,
+        company = company,
+        financial_year = financial_year
     )
 
     if not results:
@@ -89,7 +89,8 @@ def main():
         print(f"Document: {metadata['document_name']}")
         print(f"Page: {metadata['page_number']}")
         print(f"Distance: {result['distance']:.4f}")
-        print(f"Text:\n{result['text']}")
+        text_preview = result["text"].strip().replace("\n", " ")
+        print(f"Text Preview: {text_preview[:300]}...")
         print("-" * 60)
 
 

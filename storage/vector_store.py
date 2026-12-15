@@ -30,14 +30,40 @@ def store_chunks(chunks, embeddings):
         return
 
     document_hash = generate_document_hash(chunks)
+    first_chunk = chunks[0]
 
     existing_document = collection.get(
-        where = {"document_hash": document_hash},
-        include = []
+        where={"document_hash": document_hash},
+        include=["metadatas"]
     )
+
     if existing_document["ids"]:
-        print("Duplicate document detected. Skipping storage.")
-        return
+        matching_ids = []
+
+        for index, metadata in enumerate(existing_document["metadatas"]):
+            if (
+                metadata["company"] == first_chunk["company"]
+                and metadata["document_name"] == first_chunk["document_name"]
+            ):
+                matching_ids.append(existing_document["ids"][index])
+
+        if matching_ids:
+            existing_years = {
+                existing_document["metadatas"][index]["financial_year"]
+                for index, metadata in enumerate(existing_document["metadatas"])
+                if existing_document["ids"][index] in matching_ids
+            }
+
+            if existing_years == {first_chunk["financial_year"]}:
+                print("Duplicate document detected. Skipping storage.")
+                return
+
+            print("Document metadata changed. Updating stored records.")
+            collection.delete(ids=matching_ids)
+
+        else:
+            print("Duplicate content detected. Skipping storage.")
+            return
 
     first_chunk = chunks[0]
 
@@ -45,7 +71,6 @@ def store_chunks(chunks, embeddings):
         where={
             "$and": [
                 {"company": first_chunk["company"]},
-                {"financial_year": first_chunk["financial_year"]},
                 {"document_name":  first_chunk["document_name"]}
             ]
         }

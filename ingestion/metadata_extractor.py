@@ -65,11 +65,11 @@ def detect_financial_year(pages):
     )
 
     patterns = [
-        r"Current Financial Year\s*[:\-]\s*(FY\s?\d{4})",
-        r"Financial Year\s*[:\-]\s*(FY\s?\d{4})",
-        r"FY\s?(\d{4})",
-        r"Year ended\s+31 March\s+(\d{4})",
-        r"For the year ended\s+31 March\s+(\d{4})"
+        r"Current Financial Year\s*[:\-]?\s*(?:FY)?\s*(\d{4})",
+        r"Financial Year\s*[:\-]?\s*(?:FY)?\s*(\d{4})",
+        r"Year ended\s+(?:31 March|March 31,?)\s*(\d{4})",
+        r"For the year ended\s+(?:31 March|March 31,?)\s*(\d{4})",
+        r"FY\s?(\d{4})"
     ]
 
     for pattern in patterns:
