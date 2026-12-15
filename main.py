@@ -1,14 +1,21 @@
+from pathlib import Path
+
 from ingestion.pdf_loader import load_pdf
 from ingestion.text_chunker import chunk_pages
-from storage.embedding_model import generate_embedding
-from storage.vector_store import store_chunks,get_collection_count
-from retrieval.retriever import search_documents
 from ingestion.document_validator import detect_file_type
 from ingestion.image_loader import load_image
-from ingestion.metadata_extractor import detect_company,detect_financial_year
+from ingestion.metadata_extractor import detect_company, detect_financial_year
+from storage.embedding_model import generate_embedding
+from storage.vector_store import store_chunks, get_collection_count
+from retrieval.retriever import search_documents
+
 
 def main():
     file_path = input("Enter the PDF or image file path: ").strip()
+    if not file_path:
+        print("A file path is required.")
+        return
+
     validation = detect_file_type(file_path)
 
     if validation["status"] == "rejected":
@@ -19,7 +26,7 @@ def main():
         print("Image detected. Starting OCR processing...")
         pages = load_image(file_path)
     elif validation["file_type"] == "pdf":
-        print("PDF detected. Extracting text...")
+        print("PDF detected. Extracting text (with OCR fallback for scanned pages)...")
         pages = load_pdf(file_path)
     else:
         print("Unsupported file type.")
@@ -32,19 +39,19 @@ def main():
 
     company = detect_company(pages)
     financial_year = detect_financial_year(pages)
+
     if not company:
         company = input("Enter the company name: ").strip()
     if not financial_year:
-        financial_year = input("Enter the financual year: ").strip()
+        financial_year = input("Enter the financial year (e.g. FY2025): ").strip()
     if not company or not financial_year:
         raise ValueError("Company name and financial year are required.")
 
-
     chunks = chunk_pages(
         pages,
-        company = company,
-        financial_year = financial_year,
-        document_name = file_path.split("/")[-1]
+        company=company,
+        financial_year=financial_year,
+        document_name=Path(file_path).name,
     )
     print(f"Chunks created: {len(chunks)}")
 
@@ -64,9 +71,9 @@ def main():
 
     results = search_documents(
         query,
-        top_k = 3,
-        company = company,
-        financial_year = financial_year
+        top_k=3,
+        company=company,
+        financial_year=financial_year,
     )
 
     if not results:
