@@ -2,15 +2,16 @@
 
 An AI-assisted document intelligence project for exploring and retrieving information from Indian equity-market financial documents.
 
-EquityLens AI is being developed as a document-processing and semantic-search pipeline. It currently supports PDF text extraction, OCR for PNG/JPEG images, token-based chunking, semantic embeddings, duplicate-document detection, persistent vector storage, and metadata-filtered retrieval.
+EquityLens AI is being developed as a document-processing and semantic-search pipeline. It supports PDF text extraction with OCR fallback for scanned pages, OCR for PNG/JPEG images, automatic company and financial-year metadata detection with manual fallback, token-based chunking, semantic embeddings, duplicate-document detection, persistent vector storage, and metadata-filtered retrieval.
 
-> **Project status:** Early development. The repository contains ingestion and retrieval components with a command-line workflow. It is not a deployed financial-analysis platform or investment-advisory product.
+> **Project status:** Early development. The repository contains a command-line ingestion and retrieval workflow. It is not a deployed financial-analysis platform or investment-advisory product.
 
 ## Features
 
 - **File validation:** Identifies supported PDF, PNG, and JPEG files using file signatures.
-- **PDF extraction:** Extracts text page by page using PyMuPDF.
-- **Image OCR:** Extracts text from images using Pillow and Tesseract through pytesseract.
+- **PDF extraction:** Extracts selectable text with PyMuPDF and uses OCR on pages without extractable text.
+- **Image OCR:** Extracts text from PNG/JPEG images using Pillow and Tesseract through pytesseract.
+- **Metadata detection:** Attempts to identify the company name and financial year from document text; prompts for missing values.
 - **Text chunking:** Splits extracted text into overlapping token-based chunks using tiktoken.
 - **Semantic embeddings:** Generates vectors with the `all-MiniLM-L6-v2` Sentence Transformers model.
 - **Duplicate detection:** Uses a normalized SHA-256 content hash to skip documents with matching extracted text.
@@ -22,9 +23,9 @@ EquityLens AI is being developed as a document-processing and semantic-search pi
 | Component | Technology | Purpose |
 |---|---|---|
 | Language | Python | Application logic |
-| PDF processing | PyMuPDF | Page-level PDF text extraction |
+| PDF processing | PyMuPDF | PDF text extraction, page rendering and OCR |
 | Image processing | Pillow | Image loading and conversion |
-| OCR | Tesseract + pytesseract | Text extraction from images |
+| Image OCR | Tesseract + pytesseract | Text extraction from standalone images |
 | Tokenization | tiktoken | Token-based text chunking |
 | Embeddings | Sentence Transformers | Semantic vector generation |
 | Embedding model | `all-MiniLM-L6-v2` | Text and query embeddings |
@@ -33,37 +34,46 @@ EquityLens AI is being developed as a document-processing and semantic-search pi
 ## Architecture
 
 ```text
-                PDF / PNG / JPEG
-                       |
-                       v
-                File validation
-                       |
-             +---------+---------+
-             |                   |
-             v                   v
-        PDF extraction        Image OCR
-         (PyMuPDF)       (Pillow + Tesseract)
-             |                   |
-             +---------+---------+
-                       |
-                       v
-                 Text chunking
-                   (tiktoken)
-                       |
-                       v
-              Embedding generation
-            (Sentence Transformers)
-                       |
-                       v
-             Duplicate content check
-                 (SHA-256)
-                       |
-                       v
-                 ChromaDB
-                       |
-                       v
-               Semantic retrieval
-             (query + metadata filters)
+                  PDF / PNG / JPEG
+                         |
+                         v
+                  File validation
+                         |
+               +---------+---------+
+               |                   |
+               v                   v
+          PDF extraction        Image OCR
+           (PyMuPDF)       (Pillow + Tesseract)
+               |
+        No selectable text?
+               |
+          OCR fallback
+        (PyMuPDF + Tesseract)
+               |
+               +---------+---------+
+                         |
+                         v
+                 Metadata detection
+              (company + financial year)
+                         |
+                         v
+                   Text chunking
+                     (tiktoken)
+                         |
+                         v
+                Embedding generation
+              (Sentence Transformers)
+                         |
+                         v
+               Duplicate content check
+                     (SHA-256)
+                         |
+                         v
+                    ChromaDB
+                         |
+                         v
+                 Semantic retrieval
+               (query + metadata filters)
 ```
 
 ## Repository structure
@@ -74,6 +84,7 @@ equitylens-ai/
 │   ├── __init__.py
 │   ├── document_validator.py
 │   ├── image_loader.py
+│   ├── metadata_extractor.py
 │   ├── pdf_loader.py
 │   └── text_chunker.py
 ├── retrieval/
@@ -88,6 +99,8 @@ equitylens-ai/
 │   ├── test_chunker.py
 │   ├── test_document_validator.py
 │   ├── test_embedding.py
+│   ├── test_metadata_extractor.py
+│   ├── test_pdf_loader.py
 │   ├── test_retriever.py
 │   └── test_vector_store.py
 ├── data/                  # Local input files and ChromaDB data
@@ -133,7 +146,7 @@ pip install -r requirements.txt
 
 ### 4. Install the Tesseract OCR engine
 
-The Python package `pytesseract` is a wrapper; the Tesseract executable must also be installed and available on your system PATH.
+The Python package `pytesseract` is a wrapper; the Tesseract executable must also be installed and available on your system PATH. PyMuPDF's scanned-PDF OCR also requires Tesseract and its language data.
 
 - **macOS:** `brew install tesseract`
 - **Ubuntu/Debian:** `sudo apt install tesseract-ocr`
@@ -145,31 +158,28 @@ Verify the installation:
 tesseract --version
 ```
 
-See the [pytesseract installation notes](https://pypi.org/project/pytesseract/) for platform-specific details.
-
 ### 5. Add a document
 
 Place your PDF, PNG, or JPEG file in `data/raw/`. This directory is excluded from Git so local financial documents are not committed.
 
 ### 6. Run the application
 
-Pass the document path as an argument:
+Start the command-line workflow:
 
 ```bash
-python main.py data/raw/your_report.pdf
+python main.py
 ```
 
-For an image:
+Enter the path to your PDF or image when prompted. The application validates the file, extracts text (using OCR for scanned PDF pages and standalone images), attempts to detect the company and financial year, asks for missing metadata, indexes the content, and prompts for a question.
 
-```bash
-python main.py data/raw/your_report.png
-```
+## Metadata detection
 
-If no path is supplied, the application looks for `data/raw/financial_report_fixed.png`.
+The `ingestion.metadata_extractor` module provides:
 
-The current command-line workflow validates the file, extracts text, chunks it, generates embeddings, stores the chunks (skipping matching document content), and prompts for a question.
+- `detect_company(pages)`
+- `detect_financial_year(pages)`
 
-**Current metadata note:** Company and financial-year metadata are placeholders in `main.py`. Update these values before processing documents from another company or financial year.
+These functions use text-pattern heuristics, not a guaranteed company/entity recognition model. If the report format does not match the supported patterns, `main.py` asks the user to enter the missing metadata. Always verify detected values before relying on them.
 
 ## Using semantic retrieval
 
@@ -181,7 +191,7 @@ from retrieval.retriever import search_documents
 results = search_documents(
     query="How did the company's revenue perform?",
     top_k=3,
-    company="Sample Technology Services Ltd.",
+    company="Infosys Limited",
     financial_year="FY2025",
 )
 
@@ -193,16 +203,18 @@ for result in results:
 
 The company and financial-year filters are optional. The local ChromaDB database is stored under `data/chroma_db/`.
 
-## Tests and example scripts
+## Automated tests and example scripts
 
-The document-validator and vector-store modules contain `unittest` test cases. Run them individually:
+The following modules contain `unittest` test cases:
 
 ```bash
 python -m unittest tests.test_document_validator
+python -m unittest tests.test_metadata_extractor
+python -m unittest tests.test_pdf_loader
 python -m unittest tests.test_vector_store
 ```
 
-The other files in `tests/` are currently executable component examples and depend on the relevant local data or model/database setup:
+The remaining files in `tests/` are currently executable component examples rather than isolated automated tests:
 
 ```bash
 python -m tests.test_chunker
@@ -210,7 +222,7 @@ python -m tests.test_embedding
 python -m tests.test_retriever
 ```
 
-The embedding model may download its model files on first use. The vector-store tests use the local ChromaDB collection.
+Some examples require a local sample PDF or an initialized ChromaDB collection. The embedding model may download its model files on first use. OCR tests that invoke the actual OCR engine require Tesseract; the PDF loader tests use mocks for the OCR branch.
 
 ## Data handling
 
@@ -225,18 +237,18 @@ Do not commit API keys, credentials, private financial documents, or generated l
 
 ## Current scope and limitations
 
-- The command-line workflow extracts and indexes document text and retrieves relevant passages; it does not generate natural-language financial conclusions.
-- Company and financial-year metadata are currently hard-coded placeholders in `main.py`.
-- Image OCR quality depends on image clarity and the installed Tesseract language data.
-- Duplicate detection is based on normalized extracted text; documents with different OCR or extraction output may not be recognized as duplicates.
-- The project does not currently include a web interface, public API, deployment workflow, or automated evaluation of retrieval quality.
-- Retrieved passages should be checked against original company filings. They are not investment recommendations.
+- Company and financial-year detection is heuristic and may fail on unfamiliar report layouts; manual input is used when values are not detected.
+- OCR accuracy depends on scan quality, language data, and Tesseract installation. OCR is slower than native PDF text extraction.
+- Duplicate detection is based on normalized extracted text; different OCR output can prevent matching otherwise identical documents.
+- The command-line workflow retrieves relevant passages; it does not independently verify facts or generate investment recommendations.
+- The project does not currently include a web interface, public API, deployment workflow, or automated retrieval-quality evaluation.
+- Not every script under `tests/` has been converted into an isolated automated test yet.
 
 ## Potential next steps
 
-- Accept company and financial-year metadata as command-line inputs.
-- Add more isolated tests for OCR, chunking, retrieval, and end-to-end ingestion.
-- Add support for scanned PDFs and multi-page OCR.
+- Convert the remaining component examples into isolated automated tests.
+- Add OCR tests using representative scanned-PDF fixtures.
+- Improve metadata detection for different annual-report formats and validate user-confirmed metadata.
 - Evaluate retrieval quality using representative financial questions.
 - Build an application/API layer around the ingestion and retrieval pipeline.
 
