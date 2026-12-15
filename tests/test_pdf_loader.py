@@ -1,10 +1,20 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from ingestion.pdf_loader import load_pdf
 
 
 class TestPDFLoader(unittest.TestCase):
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.pdf_path = Path(self.temp_dir.name) / "sample.pdf"
+        self.pdf_path.write_bytes(b"%PDF-test")
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
 
     @patch("ingestion.pdf_loader.pymupdf.open")
     def test_extracts_text_from_digital_pdf_without_ocr(self, mock_open):
@@ -14,7 +24,7 @@ class TestPDFLoader(unittest.TestCase):
         document.__enter__.return_value = [page]
         mock_open.return_value = document
 
-        result = load_pdf("report.pdf")
+        result = load_pdf(self.pdf_path)
 
         self.assertEqual(result[0]["page_number"], 1)
         self.assertEqual(result[0]["text"], "Revenue increased by 12%.")
@@ -29,7 +39,7 @@ class TestPDFLoader(unittest.TestCase):
         document.__enter__.return_value = [page]
         mock_open.return_value = document
 
-        result = load_pdf("scanned_report.pdf")
+        result = load_pdf(self.pdf_path)
 
         self.assertEqual(result[0]["text"], "Scanned report text.")
         page.get_textpage_ocr.assert_called_once_with(
@@ -46,11 +56,12 @@ class TestPDFLoader(unittest.TestCase):
         document.__enter__.return_value = [page]
         mock_open.return_value = document
 
-        self.assertEqual(load_pdf("blank.pdf"), [])
+        self.assertEqual(load_pdf(self.pdf_path), [])
 
     def test_missing_file_raises_file_not_found(self):
+        missing_path = self.pdf_path.parent / "missing.pdf"
         with self.assertRaises(FileNotFoundError):
-            load_pdf("this-file-does-not-exist.pdf")
+            load_pdf(missing_path)
 
 
 if __name__ == "__main__":
