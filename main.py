@@ -1,28 +1,14 @@
-import argparse
-from pathlib import Path
-
-from ingestion.document_validator import detect_file_type
-from ingestion.image_loader import load_image
 from ingestion.pdf_loader import load_pdf
 from ingestion.text_chunker import chunk_pages
-from retrieval.retriever import search_documents
 from storage.embedding_model import generate_embedding
-from storage.vector_store import get_collection_count, store_chunks
-
+from storage.vector_store import store_chunks,get_collection_count
+from retrieval.retriever import search_documents
+from ingestion.document_validator import detect_file_type
+from ingestion.image_loader import load_image
+from ingestion.metadata_extractor import detect_company,detect_financial_year
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Ingest a financial PDF or image and search its contents."
-    )
-    parser.add_argument(
-        "file",
-        nargs="?",
-        default="data/raw/financial_report_fixed.png",
-        help="Path to a PDF, PNG, or JPEG file.",
-    )
-    args = parser.parse_args()
-
-    file_path = Path(args.file)
+    file_path = input("Enter the PDF or image file path: ").strip()
     validation = detect_file_type(file_path)
 
     if validation["status"] == "rejected":
@@ -30,7 +16,7 @@ def main():
         return
 
     if validation["file_type"] == "image":
-        print("Image detected. Extracting text with OCR...")
+        print("Image detected. Starting OCR processing...")
         pages = load_image(file_path)
     elif validation["file_type"] == "pdf":
         print("PDF detected. Extracting text...")
@@ -44,14 +30,21 @@ def main():
 
     print(f"Pages extracted: {len(pages)}")
 
-    company = "Sample Technology Services Ltd."
-    financial_year = "FY2025"
+    company = detect_company(pages)
+    financial_year = detect_financial_year(pages)
+    if not company:
+        company = input("Enter the company name: ").strip()
+    if not financial_year:
+        financial_year = input("Enter the financual year: ").strip()
+    if not company or not financial_year:
+        raise ValueError("Company name and financial year are required.")
+
 
     chunks = chunk_pages(
         pages,
-        company=company,
-        financial_year=financial_year,
-        document_name=file_path.name,
+        company = company,
+        financial_year = financial_year,
+        document_name = file_path.split("/")[-1]
     )
     print(f"Chunks created: {len(chunks)}")
 
@@ -71,9 +64,9 @@ def main():
 
     results = search_documents(
         query,
-        top_k=3,
-        company=company,
-        financial_year=financial_year,
+        top_k = 3,
+        company = company,
+        financial_year = financial_year
     )
 
     if not results:
