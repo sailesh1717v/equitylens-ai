@@ -24,7 +24,9 @@ def generate_document_hash(chunks):
 
 def store_chunks(chunks, embeddings):
     if len(chunks) != len(embeddings):
-        raise ValueError("Number of chunks and embeddings must match")
+        raise ValueError(
+            "Number of chunks and embeddings must match"
+        )
 
     if not chunks:
         return
@@ -40,46 +42,70 @@ def store_chunks(chunks, embeddings):
     if existing_document["ids"]:
         matching_ids = []
 
-        for index, metadata in enumerate(existing_document["metadatas"]):
+        for index, metadata in enumerate(
+            existing_document["metadatas"]
+        ):
             if (
                 metadata["company"] == first_chunk["company"]
                 and metadata["document_name"] == first_chunk["document_name"]
             ):
-                matching_ids.append(existing_document["ids"][index])
+                matching_ids.append(
+                    existing_document["ids"][index]
+                )
 
         if matching_ids:
+            matching_metadata = [
+                existing_document["metadatas"][index]
+                for index, existing_id in enumerate(
+                    existing_document["ids"]
+                )
+                if existing_id in matching_ids
+            ]
+
             existing_years = {
-                existing_document["metadatas"][index]["financial_year"]
-                for index, metadata in enumerate(existing_document["metadatas"])
-                if existing_document["ids"][index] in matching_ids
+                metadata["financial_year"]
+                for metadata in matching_metadata
             }
 
-            if existing_years == {first_chunk["financial_year"]}:
-                print("Duplicate document detected. Skipping storage.")
+            existing_types = {
+                metadata.get("document_type", "unknown")
+                for metadata in matching_metadata
+            }
+
+            if (
+                existing_years == {first_chunk["financial_year"]}
+                and existing_types == {first_chunk.get("document_type","unknown")}
+            ):
+                print(
+                    "Duplicate document detected. Skipping storage."
+                )
                 return
 
-            print("Document metadata changed. Updating stored records.")
+            print(
+                "Document metadata changed. Updating stored records."
+            )
+
             collection.delete(ids=matching_ids)
 
         else:
-            print("Duplicate content detected. Skipping storage.")
+            print(
+                "Duplicate content detected. Skipping storage."
+            )
             return
-
-    first_chunk = chunks[0]
 
     collection.delete(
         where={
             "$and": [
                 {"company": first_chunk["company"]},
-                {"document_name":  first_chunk["document_name"]}
+                {"document_name": first_chunk["document_name"]}
             ]
         }
-
     )
 
     collection.upsert(
         ids=[
-            f'{chunk["company"]}_{chunk["financial_year"]}_{chunk["document_name"]}_{chunk["chunk_id"]}'
+            f'{chunk["company"]}_{chunk["financial_year"]}_'
+            f'{chunk["document_name"]}_{chunk["chunk_id"]}'
             for chunk in chunks
         ],
         embeddings=embeddings,
@@ -92,6 +118,7 @@ def store_chunks(chunks, embeddings):
                 "company": chunk["company"],
                 "financial_year": chunk["financial_year"],
                 "document_name": chunk["document_name"],
+                "document_type": chunk.get("document_type","unknown"),
                 "page_number": chunk["page_number"],
                 "document_hash": document_hash
             }

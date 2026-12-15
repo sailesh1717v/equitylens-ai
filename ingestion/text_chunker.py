@@ -1,4 +1,3 @@
-
 import tiktoken
 
 def chunk_pages(
@@ -6,6 +5,7 @@ def chunk_pages(
     company,
     financial_year,
     document_name,
+    document_type="unknown",
     chunk_size=500,
     overlap=100
 ):
@@ -37,6 +37,7 @@ def chunk_pages(
                 "company": company,
                 "financial_year": financial_year,
                 "document_name": document_name,
+                "document_type": document_type,
                 "page_number": page["page_number"],
                 "text": encoding.decode(chunk_tokens)
             })
