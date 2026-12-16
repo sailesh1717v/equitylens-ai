@@ -10,9 +10,9 @@ from retrieval.hybrid_retriever import hybrid_search
 from retrieval.reranker import rerank_documents
 from generation.answer_generator import generate_answer
 from ingestion.document_classifier import classify_document
+from market_data.financial_data_service import fetch_company_financial_data
 
-
-def main():
+def run_document_research():
     file_path = input("Enter the PDF or image file path: ").strip()
     if not file_path:
         print("A file path is required.")
@@ -126,6 +126,62 @@ def main():
     print("=" * 60)
     print(answer)
     print("=" * 60)
+
+def run_financial_research():
+    symbol = input("Enter stock symbol (e.g. INFY.NS): ").strip()
+
+    if not symbol:
+        print("Stock symbol is required.")
+        return
+
+    frequency = input("Choose frequency (annual/quarterly): ").strip().lower()
+
+    if frequency not in ("annual", "quarterly"):
+        print("Invalid frequency.")
+        return
+
+    try:
+        print("\nFetching company financial data...")
+
+        data = fetch_company_financial_data(
+            symbol,
+            frequency=frequency,
+            historical_period="1y",
+        )
+
+        print("\n" + "=" * 60)
+        print("EQUITYLENS AI - COMPANY FINANCIAL RESEARCH")
+        print("=" * 60)
+
+        print("\nCOMPANY PROFILE")
+        for key, value in data["profile"].items():
+            print(f"{key}: {value}")
+
+        print("\nRECENT STOCK PRICES")
+        print(data["historical_data"].tail().to_string())
+
+        for statement_type, statement in (
+            data["financial_statements"].items()
+        ):
+            print(f"\n{statement_type.upper()} STATEMENT")
+            print(statement.head(10).to_string(index=False))
+
+    except Exception as error:
+        print(f"\nFinancial research failed: {error}")
+
+def main():
+    print("\n========== EQUITYLENS AI ==========")
+    print("1. Document Research")
+    print("2. Company Financial Research")
+
+    choice = input("\nSelect an option (1 or 2): ").strip()
+
+    if choice == "1":
+        run_document_research()
+    elif choice == "2":
+        run_financial_research()
+    else:
+        print("Invalid selection.")
 
 
 if __name__ == "__main__":
