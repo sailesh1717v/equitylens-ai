@@ -6,3 +6,5 @@ Pillow
 pytesseract
 rank-bm25
 pytest
+groq
+python-dotenv

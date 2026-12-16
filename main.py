@@ -6,8 +6,9 @@ from ingestion.image_loader import load_image
 from ingestion.metadata_extractor import detect_company, detect_financial_year
 from storage.embedding_model import generate_embedding
 from storage.vector_store import store_chunks, get_collection_count
-from retrieval.retriever import search_documents
-from ingestion.metadata_extractor import detect_company, detect_financial_year
+from retrieval.hybrid_retriever import hybrid_search
+from retrieval.reranker import rerank_documents
+from generation.answer_generator import generate_answer
 from ingestion.document_classifier import classify_document
 
 
@@ -57,7 +58,7 @@ def main():
         financial_year = input("Enter the financial year (e.g. FY2025): ").strip()
     if not company or not financial_year:
         raise ValueError("Company name and financial year are required.")
-    
+
     print("\nDocument Information:")
     print(f"Company: {company}")
     print(f"Financial Year: {financial_year}")
@@ -82,33 +83,49 @@ def main():
     print(f"Total records in ChromaDB: {get_collection_count()}")
 
     query = input("\nAsk a question about the document: ").strip()
+
     if not query:
         print("Search query cannot be empty.")
         return
 
-    results = search_documents(
+    results = hybrid_search(
         query,
-        top_k = 1,
-        company = company,
-        financial_year = financial_year
+        top_k=10,
+        candidate_k=10,
+        company=company,
+        financial_year=financial_year
     )
 
     if not results:
         print("\nNo relevant information found.")
         return
 
-    print("\nRelevant information:\n")
-    for index, result in enumerate(results, start=1):
-        metadata = result["metadata"]
-        print(f"Result {index}")
-        print(f"Company: {metadata['company']}")
-        print(f"Financial Year: {metadata['financial_year']}")
+    reranked_results = rerank_documents(
+        query,
+        results,
+        top_k=5
+    )
+    print("\nDEBUG: RETRIEVED EVIDENCE")
+    for index,result in enumerate(reranked_results,start=1):
+        metadata=result["metadata"]
+        print(f"\nSource {index}")
         print(f"Document: {metadata['document_name']}")
         print(f"Page: {metadata['page_number']}")
-        print(f"Distance: {result['distance']:.4f}")
-        text_preview = result["text"].strip().replace("\n", " ")
-        print(f"Text Preview: {text_preview[:300]}...")
-        print("-" * 60)
+        print(f"Text:\n{result['text']}")
+
+    if not reranked_results:
+        print("\nNo relevant information found after reranking.")
+        return
+
+    print("\nGenerating AI answer...\n")
+
+    answer = generate_answer(query, reranked_results)
+
+    print("=" * 60)
+    print("EQUITYLENS AI - FINANCIAL RESEARCH ANSWER")
+    print("=" * 60)
+    print(answer)
+    print("=" * 60)
 
 
 if __name__ == "__main__":
