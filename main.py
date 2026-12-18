@@ -11,6 +11,8 @@ from retrieval.reranker import rerank_documents
 from generation.answer_generator import generate_answer
 from ingestion.document_classifier import classify_document
 from market_data.financial_data_service import fetch_company_financial_data
+from analysis.financial_data_pipeline import process_financial_data
+import pandas as pd
 
 def run_document_research():
     file_path = input("Enter the PDF or image file path: ").strip()
@@ -148,6 +150,7 @@ def run_financial_research():
             frequency=frequency,
             historical_period="1y",
         )
+        data = process_financial_data(data)
 
         print("\n" + "=" * 60)
         print("EQUITYLENS AI - COMPANY FINANCIAL RESEARCH")
@@ -165,6 +168,171 @@ def run_financial_research():
         ):
             print(f"\n{statement_type.upper()} STATEMENT")
             print(statement.head(10).to_string(index=False))
+
+        growth = data.get("growth_analysis")
+
+        print("\nGROWTH ANALYSIS")
+        print("=" * 60)
+
+        
+        if growth is not None and not growth.empty:
+            display_growth = growth.copy()
+
+            for column in ["yoy_growth_pct", "qoq_growth_pct"]:
+                display_growth[column] = display_growth[column].apply(
+                    lambda value: f"{value:.2f}%" if pd.notna(value) else "N/A"
+                )
+
+            print(
+                display_growth[
+                    [
+                        "metric",
+                        "reporting_period",
+                        "frequency",
+                        "yoy_growth_pct",
+                        "qoq_growth_pct",
+                    ]
+                ].to_string(index=False)
+            )
+        else:
+            print("Growth analysis is unavailable.")
+        
+        health = data.get("financial_health_analysis")
+        print("\nFINANCIAL HEALTH ANALYSIS")
+        print("=" * 60)
+
+        if health is not None and not health.empty:
+            display_health = health.copy()
+            percentage_columns = ["roe_pct", "roce_pct"]
+            ratio_columns = [
+                "debt_to_equity",
+                "current_ratio",
+                "quick_ratio",
+            ]
+
+            for column in percentage_columns:
+                display_health[column] = display_health[column].apply(
+                    lambda value: f"{value:.2f}%"
+                    if pd.notna(value) else "N/A"
+                )
+
+            for column in ratio_columns:
+                display_health[column] = display_health[column].apply(
+                    lambda value: f"{value:.2f}"
+                    if pd.notna(value) else "N/A"
+                )
+
+            print(
+                display_health.to_string(index=False)
+            )
+        else:
+            print("Financial health analysis is unavailable.")
+
+
+        cash_flow = data.get("cash_flow_analysis")
+
+        print("\nCASH FLOW ANALYSIS")
+        print("=" * 60)
+
+        if cash_flow is not None and not cash_flow.empty:
+            display_cash_flow = cash_flow.copy()
+
+            numeric_columns = [
+                "operating_cash_flow",
+                "capital_expenditure",
+                "free_cash_flow",
+                "net_income",
+            ]
+
+            for column in numeric_columns:
+                display_cash_flow[column] = display_cash_flow[column].apply(
+                    lambda value: f"{value:,.2f}" if pd.notna(value) else "N/A"
+                )
+
+            display_cash_flow["cash_conversion_ratio"] = (
+                display_cash_flow["cash_conversion_ratio"].apply(
+                    lambda value: f"{value:.2f}x" if pd.notna(value) else "N/A"
+                )
+            )
+
+            print(display_cash_flow.to_string(index=False))
+
+        else:
+            print("Cash flow analysis is unavailable.")
+
+
+        financial_score = data.get("financial_score")
+
+        print("\nFINANCIAL PERFORMANCE SCORE")
+        print("=" * 60)
+
+        if financial_score is not None:
+            print(
+                f"Overall Score: "
+                f"{financial_score['overall_score']}/100"
+            )
+
+            print(
+                f"Data Coverage: "
+                f"{financial_score['data_coverage_pct']}%"
+            )
+
+            print("\nCategory Scores:")
+
+            for category, score in financial_score["category_scores"].items():
+                if score is not None:
+                    print(f"{category.replace('_', ' ').title()}: {score}/100")
+                else:
+                    print(f"{category.replace('_', ' ').title()}: N/A")
+
+            print("\nStrengths:")
+            if financial_score["strengths"]:
+                for strength in financial_score["strengths"]:
+                    print(f"- {strength}")
+            else:
+                print("- No strong categories identified.")
+
+            print("\nWeaknesses:")
+            if financial_score["weaknesses"]:
+                for weakness in financial_score["weaknesses"]:
+                    print(f"- {weakness}")
+            else:
+                print("- No weak categories identified.")
+
+            print("\nScoring Note:")
+            print(financial_score["scoring_note"])
+
+
+            interpretation = data.get("financial_score_interpretation")
+
+            print("\nFINANCIAL SCORE INTERPRETATION")
+            print("=" * 60)
+
+            if interpretation is not None:
+                print(f"Classification: {interpretation['classification']}")
+                print(interpretation["summary"])
+
+                print(
+                    f"Coverage Assessment: "
+                    f"{interpretation['coverage_assessment']}"
+                )
+
+                if interpretation["coverage_warning"]:
+                    print(
+                        f"Warning: "
+                        f"{interpretation['coverage_warning']}"
+                    )
+
+                print("\nLimitations:")
+                print(interpretation["limitations"])
+
+            else:
+                print("Financial score interpretation is unavailable.")
+
+
+        else:
+            print("Financial performance scoring is unavailable.")
+
 
     except Exception as error:
         print(f"\nFinancial research failed: {error}")
