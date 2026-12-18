@@ -39,7 +39,7 @@ def test_documents_without_source_metadata(monkeypatch):
         [{"text": "Operating profit was 9353 crore.", "metadata": {}}]
     )
 
-    assert "No verifiable source references were found" in result
+    assert "Insufficient evidence: No verifiable source references were found." in result
 
 def test_successful_answer_generation(monkeypatch):
     monkeypatch.setattr(

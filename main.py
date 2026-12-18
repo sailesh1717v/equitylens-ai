@@ -13,6 +13,8 @@ from ingestion.document_classifier import classify_document
 from market_data.financial_data_service import fetch_company_financial_data
 from analysis.financial_data_pipeline import process_financial_data
 import pandas as pd
+from intelligence.company_profile import build_company_profile
+from intelligence.business_research_service import research_company_business
 
 def run_document_research():
     file_path = input("Enter the PDF or image file path: ").strip()
@@ -151,6 +153,10 @@ def run_financial_research():
             historical_period="1y",
         )
         data = process_financial_data(data)
+        company_profile = build_company_profile(
+            data,
+            data
+        )
 
         print("\n" + "=" * 60)
         print("EQUITYLENS AI - COMPANY FINANCIAL RESEARCH")
@@ -333,6 +339,100 @@ def run_financial_research():
         else:
             print("Financial performance scoring is unavailable.")
 
+        print("\nCOMPANY INTELLIGENCE PROFILE")
+        print("=" * 60)
+
+        company_info = company_profile["company_information"]
+
+        print(f"Company: {company_info['name']}")
+        print(f"Symbol: {company_info['symbol']}")
+        print(f"Sector: {company_info['sector']}")
+        print(f"Industry: {company_info['industry']}")
+        print(f"Country: {company_info['country']}")
+
+        print("\nProfile generated successfully.")
+
+        print("\nBUSINESS INTELLIGENCE RESEARCH")
+        print("=" * 60)
+
+        company_name = company_info.get("name")
+
+        search_company = input(
+            f"Company name in uploaded documents [{company_name}]: "
+        ).strip()
+
+        if not search_company:
+            search_company = company_name
+
+        financial_year = input(
+            "Financial year to search (e.g. FY2025, press Enter for all years): "
+        ).strip()
+
+        if not financial_year:
+            financial_year = None
+
+        try:
+            print("\nResearching company business information...")
+
+            business_result = research_company_business(
+                company=search_company,
+                financial_year=financial_year,
+                top_k=5,
+            )
+
+            if business_result["status"] == "success":
+
+                business = business_result["business_intelligence"]
+
+                print("\nBUSINESS OVERVIEW")
+                print(business["business_overview"] or "Not available.")
+
+                sections = [
+                    ("PRODUCTS AND SERVICES", "products_services"),
+                    ("BUSINESS SEGMENTS", "business_segments"),
+                    ("COMPETITIVE ADVANTAGES", "competitive_advantages"),
+                    ("BUSINESS RISKS", "business_risks"),
+                    ("REVENUE SOURCES", "revenue_sources"),
+                ]
+
+                for heading, key in sections:
+                    print(f"\n{heading}")
+
+                    values = business[key]
+
+                    if values:
+                        for item in values:
+                            print(f"- {item}")
+                    else:
+                        print("Not available in retrieved documents.")
+
+                validation = business_result["evidence_validation"]
+
+                print("\nEVIDENCE VALIDATION")
+                print(f"Verified quotations: {validation['verified_count']}")
+                print(f"Rejected quotations: {validation['rejected_count']}")
+
+                print("\nSOURCES")
+
+                for source in business_result["sources"]:
+                    print(
+                        f"- {source['document_name']}, "
+                        f"Page {source['page_number']}"
+                    )
+
+            else:
+                print(
+                    "\nBusiness intelligence unavailable: "
+                    + business_result.get(
+                        "message",
+                        "Insufficient document evidence."
+                    )
+                )
+
+        except Exception as error:
+            print(f"\nBusiness intelligence research failed: {error}")
+
+        print("\nCompany research completed.")
 
     except Exception as error:
         print(f"\nFinancial research failed: {error}")

@@ -87,8 +87,6 @@ def extract_sources(retrieved_documents, question="", answer=""):
 
     return sources
 
-
-
 def format_sources(sources):
     """
     Format verified source references for display.
@@ -105,3 +103,40 @@ def format_sources(sources):
         )
 
     return "\n".join(formatted_sources)
+
+def extract_business_sources(retrieved_documents):
+    """
+    Extract unique document references for qualitative
+    business intelligence evidence.
+    """
+
+    sources = []
+    seen = set()
+
+    for document in retrieved_documents:
+        metadata = document.get("metadata", {})
+        text = document.get("text", "").strip()
+
+        document_name = metadata.get("document_name")
+        page_number = metadata.get("page_number")
+
+        if not document_name or page_number is None or not text:
+            continue
+
+        source_key = (document_name, page_number)
+
+        if source_key in seen:
+            continue
+
+        seen.add(source_key)
+
+        sources.append({
+            "document_name": document_name,
+            "page_number": page_number,
+            "company": metadata.get("company", "Unknown company"),
+            "financial_year": metadata.get(
+                "financial_year", "Unknown year"
+            ),
+        })
+
+    return sources
