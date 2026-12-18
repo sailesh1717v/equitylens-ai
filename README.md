@@ -1,197 +1,212 @@
 # EquityLens AI
 
-**An evidence-grounded financial document research and question-answering system.**
+**Financial research and intelligence for Indian equity markets.**
 
-EquityLens AI is a Python-based financial document intelligence project designed to help users explore company reports through natural-language questions. It combines document ingestion, OCR, metadata extraction, semantic and keyword retrieval, result reranking, and LLM-based answer generation with source references.
+EquityLens AI is a Python-based financial research application that combines market-data analysis with document-grounded company research. It brings together two complementary workflows: quantitative analysis of company financials retrieved from Yahoo Finance, and retrieval-augmented analysis of uploaded financial reports.
 
-The current application runs locally through a command-line interface and is focused on financial documents relevant to Indian equity markets.
+The goal is to make company research more structured and traceable by combining financial metrics, transparent scoring logic, hybrid document retrieval, and evidence validation.
 
-> **Project status:** Active development. The repository contains a local end-to-end document question-answering workflow. It is not a deployed financial-data platform, and its output should not be treated as investment advice.
+> **Development status:** Active development. The current application is a local command-line prototype. It is not a deployed financial platform and does not generate buy/sell recommendations.
 
-## Overview
+## Core capabilities
 
-EquityLens AI follows a retrieval-augmented generation (RAG) workflow:
+### 1. Company financial research
 
-1. **Ingest** PDF reports and supported image files.
-2. **Extract** document text using native PDF extraction or OCR.
-3. **Validate and classify** the extracted content using financial-reporting indicators and document patterns.
-4. **Identify metadata** such as company, financial year, and document type.
-5. **Chunk and embed** the extracted text for retrieval.
-6. **Retrieve evidence** using both keyword-based and vector-based search.
-7. **Fuse and rerank** candidate passages to improve relevance.
-8. **Generate an answer** from retrieved document context using an LLM.
-9. **Attach source references** containing document names and page numbers where supporting evidence is identified.
+Enter a supported market ticker (for example, `INFY.NS`) to retrieve company information, historical prices, and annual or quarterly financial statements through Yahoo Finance using `yfinance`.
 
-## Features
+The financial analysis pipeline includes:
 
-### Document ingestion and processing
+- **Financial data normalization:** Converts provider statement rows into a standardized metric / reporting-period format while retaining source metric names, currency, statement type, frequency, and source metadata.
+- **Data validation:** Checks financial statement structure and values before analysis.
+- **Growth analysis:** Calculates year-over-year growth for annual data and quarter-over-quarter / year-over-year growth for quarterly data, where comparable periods are available.
+- **Profitability analysis:** Computes available profitability measures from reported financial metrics.
+- **Financial health analysis:** Calculates indicators such as ROE, ROCE, debt-to-equity, current ratio, and quick ratio when the required inputs exist.
+- **Balance-sheet analysis:** Derives available balance-sheet ratios.
+- **Cash-flow analysis:** Examines operating cash flow, capital expenditure, free cash flow, and cash conversion where source data permits.
+- **Financial performance score:** Produces a weighted score across growth, profitability, returns, leverage, liquidity, and cash-flow categories. Missing metrics are excluded and data coverage is reported separately.
+- **Score interpretation:** Provides a descriptive classification and highlights stronger or weaker categories, with coverage warnings.
 
-- Validates file signatures for PDF, PNG, and JPEG inputs.
+The score is a rules-based summary of available financial fundamentals. It is not a valuation model, prediction, or investment recommendation. Data availability and provider definitions can vary by ticker and reporting period.
+
+### 2. Financial document research (RAG)
+
+Upload a financial PDF or supported image to build a searchable local document collection and ask natural-language questions about its contents.
+
+**Ingestion and processing**
+- Checks file signatures for PDF, PNG, and JPEG.
 - Extracts selectable PDF text with PyMuPDF.
-- Uses OCR as a fallback for PDF pages without selectable text.
-- Extracts text from standalone images using Pillow and Tesseract OCR.
-- Checks extracted content for financial-reporting indicators before indexing.
-- Classifies documents into categories such as annual reports, quarterly results, investor presentations, financial analysis, and financial reports.
-- Detects company names and financial years using text-pattern heuristics, with manual input when metadata is missing.
-- Splits text into overlapping token-based chunks and preserves document metadata.
+- Uses Tesseract OCR for scanned PDF pages without selectable text and for standalone images.
+- Applies heuristic financial-content checks and document classification.
+- Detects company and financial-year metadata using text patterns, with manual input when detection is unavailable.
+- Creates overlapping token-based chunks and retains document metadata.
 
-### Retrieval and ranking
+**Hybrid retrieval**
+- Generates dense embeddings with Sentence Transformers (`all-MiniLM-L6-v2`).
+- Stores chunks and metadata in persistent ChromaDB.
+- Retrieves candidates with both vector similarity and BM25 keyword search.
+- Expands selected financial terms using a configured synonym vocabulary.
+- Combines rankings using Reciprocal Rank Fusion (RRF).
+- Uses a Cross-Encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`) to rerank candidate passages.
+- Supports company and financial-year filters.
 
-- **Dense retrieval:** Generates embeddings with Sentence Transformers and searches the persistent ChromaDB collection.
-- **Keyword retrieval:** Uses BM25 to find passages with matching financial terminology.
-- **Query expansion:** Adds configured financial synonyms to improve keyword and semantic search coverage.
-- **Hybrid retrieval:** Combines BM25 and vector rankings using Reciprocal Rank Fusion (RRF).
-- **Cross-encoder reranking:** Reorders the fused candidate passages using a Cross-Encoder relevance model.
-- **Metadata filtering:** Supports company and financial-year filters during retrieval.
+**Answer generation**
+- Builds context from retrieved passages, including document name, page, company, and metadata.
+- Uses a Groq-hosted LLM (default model: `openai/gpt-oss-120b`) to generate answers from the supplied evidence.
+- Prompts the model to preserve financial periods and units, avoid unsupported figures, and state when evidence is insufficient.
+- Adds source references containing document names and page numbers.
 
-### Answer generation and evidence references
+### 3. Company business intelligence from uploaded reports
 
-- Builds a structured context from the retrieved passages, including company, document, page, and metadata year.
-- Sends the question and retrieved context to a Groq-hosted LLM.
-- Uses a constrained prompt that instructs the model to rely on supplied document evidence, preserve financial periods and units, and avoid unsupported figures.
-- Handles insufficient-evidence responses rather than intentionally filling gaps with unsupported information.
-- Extracts and formats source references from retrieved passages using document names and page numbers.
+The business research workflow runs a set of targeted retrieval queries over indexed company documents to identify:
 
-### Storage and duplicate handling
+- Business overview and operating model
+- Products and services
+- Business segments
+- Competitive advantages and market positioning
+- Disclosed business risks
+- Revenue sources
 
-- Generates document embeddings with `all-MiniLM-L6-v2`.
-- Stores chunk text, embeddings, and metadata in a persistent ChromaDB collection.
-- Uses normalized extracted text and SHA-256 hashing for duplicate-content checks.
-- Stores company, financial year, document type, document name, page number, and document hash as metadata.
+The extracted response is parsed into structured fields. An evidence-validation layer checks extracted evidence against retrieved document passages, and the workflow returns source references. This feature depends on the quality and coverage of the reports uploaded to the local document store; it does not independently verify every statement against external filings.
 
-## System architecture
+### 4. Company intelligence profile
+
+The company profile module combines provider-supplied company information with the financial analysis outputs. The current profile includes company name, ticker, sector, industry, country, website and currency, together with financial score interpretation and available growth, profitability, balance-sheet, health, and cash-flow analysis.
+
+## Application workflow
+
+Run the program and select one of the two top-level workflows:
+
+| Option | Workflow | Input | Output |
+|---|---|---|---|
+| 1 | Document Research | PDF or image, then a question | Retrieved evidence, generated answer, document/page references |
+| 2 | Company Financial Research | Market ticker and annual/quarterly frequency | Company profile, historical prices, financial statements, analysis, score, and document-based business intelligence |
+
+The company research workflow also asks for a company name and optional financial year when searching the uploaded report collection for business intelligence.
+
+## Architecture
 
 ```text
-                  PDF / PNG / JPEG
-                         |
-                         v
-                   File validation
-                         |
-                +--------+--------+
-                |                 |
-                v                 v
-           PDF extraction      Image OCR
-             (PyMuPDF)       (Pillow + Tesseract)
-                |
-        Scanned page fallback OCR
-                |
-                +--------+--------+
-                         |
-                         v
-             Financial-content validation
-                         |
-                         v
-                Document classification
-                         |
-                         v
-              Company / year extraction
-                  (manual fallback)
-                         |
-                         v
-                   Text chunking
-                         |
-                         v
-                Embedding generation
-                         |
-                         v
-             Duplicate-content handling
-                         |
-                         v
-                     ChromaDB
-                         |
-               User natural-language query
-                         |
-                         v
-                   Query expansion
-                         |
-                +--------+--------+
-                |                 |
-                v                 v
-             BM25 search      Vector search
-                |                 |
-                +--------+--------+
-                         |
-                         v
-               Reciprocal Rank Fusion
-                         |
-                         v
-                Cross-Encoder reranking
-                         |
-                         v
-               Retrieved evidence context
-                         |
-                         v
-                 Groq-hosted LLM
-                         |
-                         v
-             Answer + source references
+                         EQUITYLENS AI
+                               |
+                    Command-line application
+                               |
+                 +-------------+-------------+
+                 |                           |
+                 v                           v
+        DOCUMENT RESEARCH          COMPANY FINANCIAL RESEARCH
+                 |                           |
+          PDF / PNG / JPEG             Ticker + frequency
+                 |                           |
+          File validation              Yahoo Finance / yfinance
+                 |                           |
+        Text extraction / OCR          Company profile + OHLCV
+                 |                     Income / balance / cash flow
+       Financial-content checks                 |
+                 |                     Financial data normalization
+        Document classification                 |
+                 |                     Data validation
+       Company / year metadata                  |
+                 |                     +---------+---------+
+           Token chunking                       |
+                 |                     Growth / profitability /
+        Embeddings + ChromaDB          health / balance sheet /
+                 |                     cash-flow analysis
+          User question                         |
+                 |                     Weighted financial score
+        Query expansion                         |
+                 |                     Company intelligence profile
+          +------+------+
+          |             |
+         BM25       Vector search
+          |             |
+          +------+------+
+                 |
+        Reciprocal Rank Fusion
+                 |
+         Cross-Encoder reranking
+                 |
+         Retrieved report evidence
+                 |
+           Groq-hosted LLM
+                 |
+        Answer + source references
+                 |
+                 +---- Business intelligence extraction
+                       + evidence validation
+                       + report/page references
 ```
 
 ## Technology stack
 
-| Technology | Purpose |
+| Area | Technologies |
 |---|---|
-| Python | Core application logic |
-| PyMuPDF | PDF text extraction and OCR integration |
-| Pillow | Image loading and conversion |
-| Tesseract OCR | Text extraction from scanned content |
-| pytesseract | Python interface to Tesseract |
-| tiktoken | Tokenization and chunking |
-| Sentence Transformers | Dense embedding and Cross-Encoder models |
-| `all-MiniLM-L6-v2` | Dense embedding model |
-| `cross-encoder/ms-marco-MiniLM-L-6-v2` | Candidate passage reranking |
-| ChromaDB | Persistent vector database |
-| rank-bm25 | Keyword-based retrieval |
-| Groq API | LLM inference |
-| python-dotenv | Loading local environment configuration |
-| pytest | Automated tests |
+| Core language | Python |
+| Market data | yfinance, Yahoo Finance |
+| Data processing | pandas |
+| Financial analysis | Custom Python analysis modules |
+| PDF processing | PyMuPDF |
+| Image processing / OCR | Pillow, pytesseract, Tesseract OCR |
+| Tokenization | tiktoken |
+| Embeddings | Sentence Transformers, `all-MiniLM-L6-v2` |
+| Vector database | ChromaDB |
+| Keyword retrieval | rank-bm25 |
+| Hybrid ranking | Reciprocal Rank Fusion |
+| Reranking | Sentence Transformers Cross-Encoder |
+| LLM inference | Groq API, `openai/gpt-oss-120b` |
+| Configuration | python-dotenv |
+| Testing | pytest |
 
 ## Repository structure
 
 ```text
 equitylens-ai/
+├── analysis/
+│   ├── balance_sheet_analyzer.py
+│   ├── cash_flow_analyzer.py
+│   ├── financial_data_pipeline.py
+│   ├── financial_data_validator.py
+│   ├── financial_health_analyzer.py
+│   ├── financial_score_interpreter.py
+│   ├── financial_scoring_engine.py
+│   ├── growth_analyzer.py
+│   ├── profitability_analyzer.py
+│   └── unit_converter.py
 ├── evaluation/
 │   └── evaluate_retrieval.py
 ├── generation/
 │   ├── answer_generator.py
+│   ├── business_intelligence_extractor.py
 │   ├── citation_manager.py
 │   ├── context_builder.py
 │   ├── llm_client.py
 │   └── prompt_builder.py
 ├── ingestion/
-│   ├── __init__.py
 │   ├── document_classifier.py
 │   ├── document_validator.py
 │   ├── image_loader.py
 │   ├── metadata_extractor.py
 │   ├── pdf_loader.py
 │   └── text_chunker.py
+├── intelligence/
+│   ├── business_intelligence.py
+│   ├── business_intelligence_parser.py
+│   ├── business_research_service.py
+│   ├── company_profile.py
+│   └── evidence_validator.py
+├── market_data/
+│   ├── financial_data_normalizer.py
+│   ├── financial_data_service.py
+│   └── market_data_client.py
 ├── retrieval/
-│   ├── __init__.py
 │   ├── bm25_retriever.py
 │   ├── hybrid_retriever.py
 │   ├── query_rewriter.py
 │   ├── reranker.py
 │   └── retriever.py
 ├── storage/
-│   ├── __init__.py
 │   ├── embedding_model.py
 │   └── vector_store.py
 ├── tests/
-│   ├── test_answer_generator.py
-│   ├── test_bm25_retriever.py
-│   ├── test_chunker.py
-│   ├── test_document_classifier.py
-│   ├── test_document_validator.py
-│   ├── test_embedding.py
-│   ├── test_financial_content_validator.py
-│   ├── test_hybrid_retriever.py
-│   ├── test_metadata_extractor.py
-│   ├── test_pdf_loader.py
-│   ├── test_query_rewriter.py
-│   ├── test_reranker.py
-│   ├── test_retriever.py
-│   └── test_vector_store.py
 ├── .gitignore
 ├── main.py
 └── requirements.txt
@@ -203,9 +218,9 @@ equitylens-ai/
 
 - Python 3.10 or later recommended.
 - Git and pip.
-- Tesseract OCR installed and available on your system `PATH`.
-- A Groq API key for LLM answer generation.
-- Internet access for API requests and first-time model downloads.
+- Tesseract OCR installed and available on your system `PATH` for document OCR.
+- A Groq API key for LLM-based document answers and business intelligence extraction.
+- Internet access for Yahoo Finance data retrieval, Groq requests, and first-time model downloads.
 
 ### 1. Clone the repository
 
@@ -221,18 +236,16 @@ python -m venv .venv
 ```
 
 **macOS / Linux**
-
 ```bash
 source .venv/bin/activate
 ```
 
 **Windows PowerShell**
-
 ```powershell
 .venv\\Scripts\\Activate.ps1
 ```
 
-### 3. Install Python dependencies
+### 3. Install dependencies
 
 ```bash
 python -m pip install --upgrade pip
@@ -241,23 +254,21 @@ pip install -r requirements.txt
 
 ### 4. Install Tesseract OCR
 
-The `pytesseract` package is a Python wrapper; it does not install the OCR engine itself.
+The `pytesseract` package is a Python wrapper; the Tesseract OCR engine must be installed separately.
 
 - **macOS:** `brew install tesseract`
 - **Ubuntu / Debian:** `sudo apt install tesseract-ocr`
 - **Windows:** Install Tesseract OCR and add its installation directory to `PATH`.
 
-Verify the installation:
+Check the installation:
 
 ```bash
 tesseract --version
 ```
 
-PyMuPDF's scanned-page OCR also requires Tesseract and the relevant language data.
-
 ### 5. Configure the Groq API key
 
-The current LLM client loads a file named `key.env` from the repository root. Create that file with:
+The current LLM client loads `key.env` from the repository root. Create the file with:
 
 ```env
 GROQ_API_KEY=your_groq_api_key
@@ -265,83 +276,80 @@ GROQ_API_KEY=your_groq_api_key
 
 Keep this key private. The repository's `.gitignore` excludes `key.env`; never commit API credentials.
 
-### 6. Add a financial document
+### 6. Add documents for document research
 
-Place a supported PDF, PNG, or JPEG file in `data/raw/`. The directory is intended for local documents and is excluded from Git.
+Create the local input directory if it does not exist and place supported reports in `data/raw/`:
 
-### 7. Run the application
+```bash
+mkdir -p data/raw
+```
 
-From the repository root:
+The input documents and generated ChromaDB data are intended to remain local and are excluded from Git.
+
+### 7. Run EquityLens AI
 
 ```bash
 python main.py
 ```
 
-Enter the document path when prompted. The application processes and indexes the document, then asks a question about its contents. The current workflow performs hybrid retrieval, reranks the retrieved passages, and passes the selected evidence to the answer-generation module.
+Select:
+- `1` for document research. Provide a PDF/image path and then ask a question about the report.
+- `2` for company financial research. Provide a ticker such as `INFY.NS` and choose `annual` or `quarterly`.
 
-## Example questions
+## Example research questions
 
-Once a document has been ingested, you can ask questions such as:
+For an uploaded report:
 
 - What was the company's revenue for the reported financial year?
 - What was operating profit for the quarter ended September 2025?
-- What were cash and cash equivalents as of the reporting date?
-- What was the reported earnings per share?
+- What were cash and cash equivalents at the reporting date?
+- What risks does the company disclose in its annual report?
+- What are the company's major business segments and revenue sources?
 
-Answers depend on the contents and quality of the ingested documents. Always check the cited source document and page before relying on a figure.
+For company financial research, try a supported Yahoo Finance ticker such as `INFY.NS`, then review the returned statements, growth analysis, ratios, and data-coverage information.
 
-## Retrieval evaluation
+## Evaluation and tests
 
-The repository includes `evaluation/evaluate_retrieval.py`, which compares:
+The repository includes a retrieval evaluation script at `evaluation/evaluate_retrieval.py`. It compares BM25, dense vector retrieval, hybrid RRF retrieval, and hybrid retrieval with reranking using page-level Recall@5 and Mean Reciprocal Rank (MRR) on a small manually curated dataset. The evaluation script requires the expected documents and metadata to exist in the local ChromaDB collection.
 
-- BM25 keyword retrieval
-- Dense vector retrieval
-- Hybrid retrieval using Reciprocal Rank Fusion
-- Hybrid retrieval followed by Cross-Encoder reranking
-
-The evaluation script reports page-level Recall@5 and Mean Reciprocal Rank (MRR) against a small, manually specified question-and-expected-page dataset. It uses a configured company and financial-year filter, so the corresponding documents must already be present in the local ChromaDB collection.
-
-The repository includes the evaluation implementation, but no benchmark scores are claimed here. Results should be generated and reviewed on the intended document collection before drawing conclusions about retrieval quality.
-
-## Tests
-
-Run the test suite from the repository root:
+The repository currently contains **33 test modules** under `tests/`. Run them with:
 
 ```bash
 pytest -q
 ```
 
-Some tests and modules initialize local vector storage or download Sentence Transformers models. LLM integration tests mock the response-generation call; they do not validate live Groq API availability or model output. For a complete local check, configure the required dependencies, Tesseract, and Groq key, then test with representative digital and scanned financial documents.
+A test file count does not imply that the full suite has been run or passed in the current environment. Some components may download embedding / reranking models or require external services and local configuration. Live market-data and Groq behavior should be tested separately with appropriate network access and credentials.
 
 ## Data handling
 
-- `key.env` stores the local Groq API key and is excluded from Git.
-- `data/raw/` is intended for local input documents and is excluded from Git.
-- `data/chroma_db/` stores the local ChromaDB database and is excluded from Git.
-- Model files and Python virtual environments should remain outside version control.
+- `key.env` contains the local Groq API key and is excluded from Git.
+- `data/raw/` contains local source reports and is excluded from Git.
+- `data/chroma_db/` contains the persistent local vector database and is excluded from Git.
+- Python virtual environments, bytecode, and local system files are excluded from version control.
 
-Do not commit API keys, private financial documents, generated vector databases, or other sensitive local artifacts.
+Do not commit API keys, private financial reports, generated vector databases, or other sensitive local artifacts.
 
 ## Current limitations
 
-- **Heuristic document checks:** Financial-content validation and document classification are pattern-based. They can misclassify unfamiliar or unusual reports.
-- **Metadata extraction:** Company and financial-year detection is heuristic. Detected metadata should be checked, and missing values must be supplied manually.
-- **OCR coverage:** PDF pages without selectable text use OCR. Mixed pages containing both selectable text and image-only regions are not guaranteed to have every image region OCR-processed.
-- **OCR quality:** Accuracy depends on scan quality, language data, and Tesseract configuration.
-- **Query expansion:** Financial synonym expansion uses a predefined vocabulary and may not cover every accounting term or company-specific expression.
-- **Citation matching:** Source references are selected by matching terms and numeric figures between the generated answer and retrieved passages. This is a lightweight heuristic, not a formal claim-level entailment or citation-verification system.
-- **LLM grounding:** The prompt instructs the model to use only retrieved evidence and report insufficient evidence when necessary, but generated answers still require human verification.
-- **Evaluation scope:** The current retrieval evaluation uses a small manually curated page-level dataset; it is not a comprehensive benchmark.
-- **Product scope:** The current interface is command-line based. A web interface, public API, deployment pipeline, structured financial-statement extraction, and investment recommendation engine are not part of the current implementation.
+- **Market-data dependency:** Financial statements, company metadata, and historical prices depend on Yahoo Finance / yfinance availability, ticker coverage, and provider conventions. Values should be checked against official company filings.
+- **Metric coverage:** Provider statement labels and available periods vary. The normalizer currently recognizes a configured set of metric names; unrecognized rows are not included in normalized analysis.
+- **Financial scoring:** The score uses fixed rule thresholds and category weights. It is a heuristic summary of available fundamentals, not a validated investment model. Missing data changes which categories contribute to the score; the coverage percentage should always be considered.
+- **Ratio assumptions:** Some ratios use simplified calculations and available period values. For example, average balance-sheet values may be preferable for return ratios when prior-period data is available.
+- **Document validation and classification:** Financial-content checks, document classification, and company/year extraction are pattern-based heuristics and may misclassify unfamiliar documents.
+- **OCR coverage:** Scanned PDF pages without selectable text use OCR. Mixed pages containing selectable text and image-only regions are not guaranteed to have every image region OCR-processed.
+- **Retrieval coverage:** Query expansion uses a predefined synonym list and may not cover all accounting terms or company-specific language.
+- **Citation verification:** Standard answer source matching uses heuristic term / figure matching; it is not full claim-level entailment verification. The business-intelligence workflow has a separate evidence-validation step, but extracted results still need review against the original report.
+- **LLM output:** Prompt constraints reduce unsupported responses but cannot guarantee correctness. Verify material claims and figures against the original documents.
+- **Product scope:** The current interface is a local CLI. A deployed web application, public API, automated portfolio recommendations, and a production-grade market-data pipeline are not part of the current implementation.
 
 ## Potential next steps
 
-- Strengthen citation verification so each factual claim is checked against its cited passage.
-- Expand the evaluation dataset and report repeatable retrieval metrics across multiple companies and reporting periods.
-- Add end-to-end tests using representative annual reports, quarterly filings, and scanned documents.
-- Improve metadata extraction and financial-period understanding across varied report formats.
-- Add structured extraction and validation for financial statements, ratios, and key metrics.
-- Build a user interface or API after the ingestion, retrieval, and evidence-validation layers are robust.
+- Add stronger claim-level citation verification and clearer evidence spans for every generated answer.
+- Expand retrieval evaluation across multiple companies, document types, and reporting periods; publish reproducible benchmark results.
+- Add end-to-end tests for both CLI workflows using representative reports and market-data fixtures.
+- Improve financial metric mapping and handle provider-specific statement variations.
+- Review scoring thresholds and ratio methodology against documented financial-analysis conventions.
+- Add comparison views for companies and reporting periods, followed by a user interface or API once the core workflows are robust.
 
 ## Author
 
@@ -350,4 +358,4 @@ Do not commit API keys, private financial documents, generated vector databases,
 
 ---
 
-*EquityLens AI is a software-development project for financial-document research. It is not investment advice. Verify important figures and conclusions against original company filings.*
+*EquityLens AI is an independent software project for financial research and document analysis. It is not investment advice. Verify market data and conclusions against original company disclosures before making financial decisions.*
