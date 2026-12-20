@@ -15,6 +15,7 @@ from analysis.financial_data_pipeline import process_financial_data
 import pandas as pd
 from intelligence.company_profile import build_company_profile
 from intelligence.business_research_service import research_company_business
+from intelligence.company_comparison_service import compare_company_group
 
 def run_document_research():
     file_path = input("Enter the PDF or image file path: ").strip()
@@ -437,20 +438,91 @@ def run_financial_research():
     except Exception as error:
         print(f"\nFinancial research failed: {error}")
 
+
+def run_company_comparison():
+    print("\n=== EquityLens AI: Company Comparison ===")
+
+    target_symbol = input(
+        "Enter target company symbol (e.g. INFY.NS): "
+    ).strip().upper()
+
+    competitor_input = input(
+        "Enter competitor symbols separated by commas (e.g. TCS.NS,WIPRO.NS): "
+    ).strip().upper()
+
+    if not target_symbol or not competitor_input:
+        print("Target company and competitors are required.")
+        return
+
+    competitor_symbols = [
+        symbol.strip()
+        for symbol in competitor_input.split(",")
+        if symbol.strip()
+    ]
+
+    if target_symbol in competitor_symbols:
+        competitor_symbols.remove(target_symbol)
+
+    if not competitor_symbols:
+        print("Please enter at least one competitor.")
+        return
+
+    try:
+        print("\nResearching companies. This may take some time...\n")
+
+        report = compare_company_group(
+            target_symbol=target_symbol,
+            competitor_symbols=competitor_symbols,
+            frequency="annual",
+        )
+
+        print("\n=== COMPETITIVE INTELLIGENCE REPORT ===")
+
+        print("\nTarget Company:")
+        print(report.get("target_company", {}).get(
+            "company_information", {}
+        ).get("name", target_symbol))
+
+        print("\nCompetitors:")
+        for competitor in report.get("competitors", []):
+            company_info = competitor.get("company_information", {})
+            print(
+                f"- {company_info.get('name', 'Unknown')} "
+                f"({company_info.get('symbol', 'N/A')})"
+            )
+
+        print(report.get("formatted_report", "Report formatting unavailable."))
+
+        print("\n=== DISCLAIMER ===")
+        print(report.get("disclaimer", ""))
+
+        print("\nCompany comparison completed.")
+
+    except Exception as e:
+        print(f"\nCompany comparison failed: {e}")
+
+
 def main():
-    print("\n========== EQUITYLENS AI ==========")
-    print("1. Document Research")
-    print("2. Company Financial Research")
+    while True:
+        print("\n===== EquityLens AI =====")
+        print("1. Document Research")
+        print("2. Company Financial Research")
+        print("3. Company Comparison")
+        print("4. Exit")
 
-    choice = input("\nSelect an option (1 or 2): ").strip()
+        choice = input("Select an option: ").strip()
 
-    if choice == "1":
-        run_document_research()
-    elif choice == "2":
-        run_financial_research()
-    else:
-        print("Invalid selection.")
-
+        if choice == "1":
+            run_document_research()
+        elif choice == "2":
+            run_financial_research()
+        elif choice == "3":
+            run_company_comparison()
+        elif choice == "4":
+            print("Exiting EquityLens AI.")
+            break
+        else:
+           print("Invalid choice. Please try again.")
 
 if __name__ == "__main__":
     main()
