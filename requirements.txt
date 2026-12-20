@@ -1,11 +1,21 @@
+# Core application and data processing
+pandas
+yfinance
+
+# Financial document ingestion and OCR
 pymupdf
-tiktoken
-sentence-transformers
-chromadb
 Pillow
 pytesseract
+tiktoken
+
+# Embeddings, vector storage, and retrieval
+sentence-transformers
+chromadb
 rank-bm25
-pytest
+
+# LLM API and environment configuration
 groq
 python-dotenv
-yfinance
+
+# Testing
+pytest
