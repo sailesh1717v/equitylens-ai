@@ -1,6 +1,19 @@
 import yfinance as yf
 import pandas as pd
 
+def _to_yahoo_symbol(symbol):
+    """Convert an Indian NSE symbol to Yahoo Finance format."""
+
+    if not symbol or not symbol.strip():
+        raise ValueError("Stock symbol cannot be empty.")
+
+    symbol = symbol.strip().upper()
+
+    if "." not in symbol:
+        symbol = f"{symbol}.NS"
+
+    return symbol
+
 def fetch_historical_data(symbol, period="1y", interval="1d"):
     """
     Fetch historical stock market data using Yahoo Finance.
@@ -18,7 +31,7 @@ def fetch_historical_data(symbol, period="1y", interval="1d"):
         raise ValueError("Stock symbol cannot be empty.")
 
     try:
-        ticker = yf.Ticker(symbol.strip().upper())
+        ticker = yf.Ticker(_to_yahoo_symbol(symbol))
 
         data = ticker.history(
             period=period,
@@ -63,7 +76,7 @@ def fetch_company_profile(symbol):
         raise ValueError("Stock symbol cannot be empty.")
 
     try:
-        ticker = yf.Ticker(symbol.strip().upper())
+        ticker = yf.Ticker(_to_yahoo_symbol(symbol))
         info = ticker.info
 
         if not info:
@@ -142,7 +155,7 @@ def fetch_financial_statements(
     property_name = statement_properties[statement][frequency]
 
     try:
-        ticker = yf.Ticker(symbol.strip().upper())
+        ticker = yf.Ticker(_to_yahoo_symbol(symbol))
         data = getattr(ticker, property_name)
 
         if data is None or data.empty:
