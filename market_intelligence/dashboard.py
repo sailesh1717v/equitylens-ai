@@ -5,6 +5,42 @@ from market_intelligence.market_scanner import scan_market
 from market_intelligence.custom_screener import apply_custom_filters
 from market_intelligence.market_universe import load_market_universe
 from market_intelligence.financial_strength_screener import screen_financial_strength
+from market_data.financial_data_service import fetch_company_financial_data
+from analysis.financial_data_pipeline import process_financial_data
+from analysis.company_research_insights import generate_company_insights
+from analysis.peer_comparison import compare_companies
+
+
+@st.cache_data(ttl=3600)
+def fetch_valuation_data(symbol):
+    ticker_symbol = str(symbol).strip().upper()
+    if not ticker_symbol.endswith(".NS"):
+        ticker_symbol += ".NS"
+
+    try:
+        info = yf.Ticker(ticker_symbol).info or {}
+    except Exception as error:
+        return {"error": str(error)}
+
+    fields = {
+        "current_price": info.get("currentPrice", info.get("regularMarketPrice")),
+        "trailing_pe": info.get("trailingPE"),
+        "forward_pe": info.get("forwardPE"),
+        "price_to_book": info.get("priceToBook"),
+        "earnings_yield_pct": None,
+        "market_cap": info.get("marketCap"),
+        "sector": info.get("sector", "Unavailable"),
+        "industry": info.get("industry", "Unavailable"),
+        "fifty_two_week_low": info.get("fiftyTwoWeekLow"),
+        "fifty_two_week_high": info.get("fiftyTwoWeekHigh"),
+        "currency": info.get("currency", "INR"),
+    }
+
+    pe = fields["trailing_pe"]
+    if isinstance(pe, (int, float)) and pe > 0:
+        fields["earnings_yield_pct"] = 100 / pe
+
+    return fields
 
 st.set_page_config(
     page_title="EquityLens AI | Market Intelligence",
@@ -27,6 +63,7 @@ section = st.sidebar.radio(
     [
         "Technical Screener",
         "Financial Strength",
+        "Company Research",
     ],
 )
 
@@ -303,7 +340,7 @@ if scan_button:
             except Exception as error:
                 st.error(f"Market scanning failed: {error}")
 
-    else:
+    elif section == "Financial Strength":
 
         with st.spinner(
             "Scanning stocks and evaluating financial strength..."
@@ -832,6 +869,640 @@ elif section == "Financial Strength":
                 st.info(
                     "Category-level scores are not available."
                 )
+elif section == "Company Research":
+
+    st.header("Company Research")
+
+    symbol = st.text_input(
+        "Enter NSE Stock Symbol",
+        placeholder="INFY or TCS",
+    ).strip().upper()
+
+    frequency = st.selectbox(
+        "Financial Data Frequency",
+        ["annual", "quarterly"],
+    )
+
+    if st.button("Analyze Company", type="primary"):
+
+        if not symbol:
+            st.warning("Enter a stock symbol.")
+
+        else:
+            try:
+                with st.spinner("Fetching company data and analyzing financials..."):
+
+                    data = fetch_company_financial_data(
+                        symbol,
+                        frequency=frequency,
+                        historical_period="5y",
+                    )
+
+                    data = process_financial_data(data)
+
+                valuation_data = fetch_valuation_data(symbol)
+
+                st.session_state["company_research_data"] = data
+                st.session_state["company_valuation_data"] = valuation_data
+                st.session_state["company_research_symbol"] = symbol
+
+            except Exception as error:
+                st.error(f"Research failed: {error}")
+
+    if "company_research_data" in st.session_state:
+
+        data = st.session_state["company_research_data"]
+
+        st.subheader("Company Profile")
+
+        profile = data.get("profile", {})
+
+        profile_columns = st.columns(3)
+
+        profile_items = list(profile.items())
+
+        for index, (key, value) in enumerate(profile_items):
+            with profile_columns[index % 3]:
+                st.markdown(f"**{key.replace('_', ' ').title()}**")
+                st.write(value)
+
+        growth = data.get("growth_analysis")
+        health = data.get("financial_health_analysis")
+        cash_flow = data.get("cash_flow_analysis")
+
+        def format_crore(value):
+            if pd.isna(value):
+                return "N/A"
+            return f"₹{float(value) / 10000000:,.2f} Cr"
+
+        st.subheader("Stock Valuation Analysis")
+        st.caption(
+            "Market valuation indicators from Yahoo Finance. Multiples vary by sector and business model; these metrics are not standalone buy or sell signals."
+        )
+
+        valuation = st.session_state.get("company_valuation_data", {})
+        if valuation.get("error"):
+            st.warning(f"Valuation data could not be retrieved: {valuation['error']}")
+        elif valuation:
+            def valuation_number(value, suffix="", decimals=2):
+                if value is None or pd.isna(value):
+                    return "N/A"
+                return f"{float(value):,.{decimals}f}{suffix}"
+
+            def valuation_crore(value):
+                if value is None or pd.isna(value):
+                    return "N/A"
+                return f"₹{float(value) / 10000000:,.2f} Cr"
+
+            val_cols = st.columns(4)
+            val_cols[0].metric("Current Price", valuation_number(valuation.get("current_price"), " ₹"))
+            val_cols[1].metric("Trailing P/E", valuation_number(valuation.get("trailing_pe")))
+            val_cols[2].metric("Forward P/E", valuation_number(valuation.get("forward_pe")))
+            val_cols[3].metric("Price / Book", valuation_number(valuation.get("price_to_book")))
+
+            val_cols2 = st.columns(3)
+            val_cols2[0].metric("Earnings Yield", valuation_number(valuation.get("earnings_yield_pct"), "%"))
+            val_cols2[1].metric("Market Capitalization", valuation_crore(valuation.get("market_cap")))
+            val_cols2[2].metric("Sector", valuation.get("sector") or "Unavailable")
+
+            low = valuation.get("fifty_two_week_low")
+            high = valuation.get("fifty_two_week_high")
+            price = valuation.get("current_price")
+            if all(isinstance(v, (int, float)) and pd.notna(v) for v in [low, high, price]) and high > low:
+                range_position = (price - low) / (high - low) * 100
+                st.write(f"**52-week price range:** ₹{low:,.2f} – ₹{high:,.2f}")
+                st.progress(max(0.0, min(1.0, range_position / 100)))
+                st.caption(f"Current price is about {range_position:.1f}% of the way from the 52-week low to high. This is price-range context, not historical valuation. ")
+
+            pe = valuation.get("trailing_pe")
+            pb = valuation.get("price_to_book")
+            valuation_signals = []
+            if isinstance(pe, (int, float)) and pd.notna(pe) and pe > 0:
+                if pe < 15:
+                    valuation_signals.append("Trailing P/E is relatively low under a broad screening threshold; check sector norms, earnings quality, and growth.")
+                elif pe <= 35:
+                    valuation_signals.append("Trailing P/E falls in a broad middle range; compare with sector peers and expected growth.")
+                else:
+                    valuation_signals.append("Trailing P/E is elevated under a broad screening threshold; strong future growth may already be priced in.")
+            if isinstance(pb, (int, float)) and pd.notna(pb) and pb > 0:
+                if pb < 1:
+                    valuation_signals.append("Price-to-book is below 1; investigate asset quality, profitability, and possible market concerns.")
+                elif pb <= 5:
+                    valuation_signals.append("Price-to-book is in a broad middle range; its meaning depends heavily on industry and return on equity.")
+                else:
+                    valuation_signals.append("Price-to-book is elevated; assess whether returns and business quality justify the premium.")
+            if valuation_signals:
+                st.markdown("#### Valuation interpretation")
+                for valuation_signal in valuation_signals:
+                    st.write(f"- {valuation_signal}")
+            else:
+                st.info("P/E and P/B data are unavailable or unsuitable for a simple interpretation.")
+            st.caption("Broad thresholds are educational screening heuristics, not sector-adjusted fair value estimates. Yahoo Finance data may be missing, delayed, or inconsistent.")
+        else:
+            st.info("Run Analyze Company to load valuation metrics.")
+
+        st.subheader("Financial Snapshot")
+
+        kpi_values = {}
+
+        if isinstance(growth, pd.DataFrame) and not growth.empty:
+            for metric in ["revenue", "net_income"]:
+                metric_rows = growth[growth["metric"].astype(str).str.lower() == metric]
+                if not metric_rows.empty:
+                    metric_rows = metric_rows.sort_values("reporting_period")
+                    kpi_values[metric] = metric_rows.iloc[-1]["value"]
+
+        if isinstance(health, pd.DataFrame) and not health.empty:
+            latest_health = health.sort_values("reporting_period").iloc[-1]
+            for metric in ["roe_pct", "roce_pct", "debt_to_equity", "current_ratio"]:
+                if metric in latest_health.index:
+                    kpi_values[metric] = latest_health[metric]
+
+        if isinstance(cash_flow, pd.DataFrame) and not cash_flow.empty:
+            latest_cash_flow = cash_flow.sort_values("reporting_period").iloc[-1]
+            if "free_cash_flow" in latest_cash_flow.index:
+                kpi_values["free_cash_flow"] = latest_cash_flow["free_cash_flow"]
+
+        kpi_labels = {
+            "revenue": "Latest Revenue",
+            "net_income": "Latest Net Income",
+            "roe_pct": "ROE",
+            "roce_pct": "ROCE",
+            "debt_to_equity": "Debt / Equity",
+            "current_ratio": "Current Ratio",
+            "free_cash_flow": "Free Cash Flow",
+        }
+
+        kpi_items = list(kpi_values.items())
+
+        if kpi_items:
+            kpi_columns = st.columns(min(4, len(kpi_items)))
+
+            for index, (metric, value) in enumerate(kpi_items):
+                label = kpi_labels.get(metric, metric.replace("_", " ").title())
+
+                if metric in ["revenue", "net_income", "free_cash_flow"]:
+                    display_value = format_crore(value)
+                elif pd.isna(value):
+                    display_value = "N/A"
+                elif metric.endswith("_pct"):
+                    display_value = f"{float(value):.2f}%"
+                else:
+                    display_value = f"{float(value):.2f}"
+
+                kpi_columns[index % len(kpi_columns)].metric(label, display_value)
+
+        st.subheader("Historical Stock Prices")
+
+        historical = data.get("historical_data")
+
+        if isinstance(historical, pd.DataFrame) and not historical.empty:
+            price_columns = [
+                column for column in ["Close", "close", "Adj Close", "adj_close"]
+                if column in historical.columns
+            ]
+            if price_columns:
+                st.line_chart(historical[price_columns])
+            else:
+                st.line_chart(historical)
+
+        st.subheader("Growth Analysis")
+
+        if isinstance(growth, pd.DataFrame) and not growth.empty:
+            st.dataframe(growth, use_container_width=True, hide_index=True)
+
+            if {"metric", "reporting_period", "value"}.issubset(growth.columns):
+                trend_data = growth[
+                    growth["metric"].astype(str).str.lower().isin(["revenue", "net_income"])
+                ].copy()
+
+                if not trend_data.empty:
+                    trend_data["value_crore"] = pd.to_numeric(
+                        trend_data["value"], errors="coerce"
+                    ) / 10000000
+
+                    trend_chart = trend_data.pivot_table(
+                        index="reporting_period",
+                        columns="metric",
+                        values="value_crore",
+                        aggfunc="last",
+                    ).sort_index()
+
+                    if not trend_chart.empty:
+                        st.subheader("Revenue and Net Income Trends")
+                        st.line_chart(trend_chart)
+                        st.caption("Values are shown in ₹ Crore.")
+
+        st.subheader("Financial Health Analysis")
+
+        if isinstance(health, pd.DataFrame) and not health.empty:
+            st.dataframe(health, use_container_width=True, hide_index=True)
+
+        st.subheader("Cash Flow Analysis")
+
+        if isinstance(cash_flow, pd.DataFrame) and not cash_flow.empty:
+            st.dataframe(cash_flow, use_container_width=True, hide_index=True)
+
+        st.subheader("Financial Interpretation")
+
+        if isinstance(health, pd.DataFrame) and not health.empty:
+            latest_health = health.sort_values("reporting_period").iloc[-1]
+
+            interpretations = []
+
+            roe = latest_health.get("roe_pct")
+            roce = latest_health.get("roce_pct")
+            debt_equity = latest_health.get("debt_to_equity")
+            current_ratio = latest_health.get("current_ratio")
+
+            if pd.notna(roe):
+                if roe >= 15:
+                    interpretations.append("Strong return on equity.")
+                elif roe >= 8:
+                    interpretations.append("Moderate return on equity.")
+                else:
+                    interpretations.append("Low return on equity.")
+
+            if pd.notna(roce):
+                if roce >= 15:
+                    interpretations.append("Good return generated from capital employed.")
+                else:
+                    interpretations.append("Capital efficiency needs further review.")
+
+            if pd.notna(debt_equity):
+                if debt_equity < 0.5:
+                    interpretations.append("Low debt relative to equity.")
+                elif debt_equity < 1:
+                    interpretations.append("Moderate debt relative to equity.")
+                else:
+                    interpretations.append("High debt relative to equity.")
+
+            if pd.notna(current_ratio):
+                if current_ratio >= 1.5:
+                    interpretations.append("Healthy short-term liquidity.")
+                elif current_ratio >= 1:
+                    interpretations.append("Short-term liquidity appears adequate.")
+                else:
+                    interpretations.append("Possible short-term liquidity pressure.")
+
+            for interpretation in interpretations:
+                st.write(f"• {interpretation}")
+
+        else:
+            st.info("Insufficient financial health data for interpretation.")
+
+        if isinstance(cash_flow, pd.DataFrame) and not cash_flow.empty:
+            latest_cash_flow = cash_flow.sort_values("reporting_period").iloc[-1]
+
+            free_cash_flow = latest_cash_flow.get("free_cash_flow")
+            net_income = latest_cash_flow.get("net_income")
+
+            if pd.notna(free_cash_flow) and pd.notna(net_income):
+                if free_cash_flow > 0:
+                    st.success("Latest reported free cash flow is positive.")
+                else:
+                    st.warning("Latest reported free cash flow is negative.")
+
+                if net_income > 0 and free_cash_flow > net_income:
+                    st.info("Free cash flow exceeds net income.")
+                elif net_income > 0 and free_cash_flow < net_income:
+                    st.info("Free cash flow is below net income.")
+
+        st.subheader("Financial Statements")
+
+        statements = data.get("financial_statements", {})
+
+        for statement_type, statement in statements.items():
+            st.write(statement_type.replace("_", " ").title())
+
+            if isinstance(statement, pd.DataFrame) and not statement.empty:
+                statement_display = statement.copy()
+
+                if "value" in statement_display.columns:
+                    statement_display["value"] = pd.to_numeric(
+                        statement_display["value"], errors="coerce"
+                    ).apply(format_crore)
+
+                st.dataframe(
+                    statement_display,
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+        st.subheader("AI-Generated Company Research Insights")
+
+        if "company_research_data" in st.session_state:
+            research_data = st.session_state["company_research_data"]
+            insights = generate_company_insights(research_data)
+
+            st.markdown(f"### Overall Assessment: {insights['overall_assessment']}")
+
+            if insights["strengths"]:
+                st.markdown("#### Strengths")
+                for item in insights["strengths"]:
+                    st.success(item)
+
+            if insights["risks"]:
+                st.markdown("#### Risks")
+                for item in insights["risks"]:
+                    st.warning(item)
+
+            if insights["insights"]:
+                st.markdown("#### Financial Insights")
+                for item in insights["insights"]:
+                    st.info(item)
+
+            if insights["investor_checks"]:
+                st.markdown("#### Points to Investigate")
+                for item in insights["investor_checks"]:
+                    st.write(f"- {item}")
+                    
+            st.markdown(f"### Risk Level: {insights['risk_level']}")
+
+            st.divider()
+            st.subheader("Investment Research Summary")
+            st.caption(
+                "A rule-based summary of reported financial indicators. It is a research aid, not a buy/sell recommendation."
+            )
+
+            summary_evidence = []
+            quality_points = []
+            risk_points = []
+            growth_signals = []
+
+            latest_health = None
+            if isinstance(health, pd.DataFrame) and not health.empty:
+                latest_health = health.sort_values("reporting_period").iloc[-1]
+
+            if latest_health is not None:
+                roe_value = pd.to_numeric(latest_health.get("roe_pct"), errors="coerce")
+                roce_value = pd.to_numeric(latest_health.get("roce_pct"), errors="coerce")
+                debt_value = pd.to_numeric(latest_health.get("debt_to_equity"), errors="coerce")
+                current_ratio_value = pd.to_numeric(latest_health.get("current_ratio"), errors="coerce")
+
+                if pd.notna(roe_value):
+                    if roe_value >= 15:
+                        quality_points.append(1)
+                        summary_evidence.append(f"ROE is strong at {roe_value:.2f}%.")
+                    elif roe_value < 8:
+                        quality_points.append(-1)
+                        summary_evidence.append(f"ROE is relatively low at {roe_value:.2f}%.")
+                    else:
+                        summary_evidence.append(f"ROE is moderate at {roe_value:.2f}%.")
+
+                if pd.notna(roce_value):
+                    if roce_value >= 15:
+                        quality_points.append(1)
+                        summary_evidence.append(f"ROCE is healthy at {roce_value:.2f}%.")
+                    elif roce_value < 8:
+                        quality_points.append(-1)
+                        summary_evidence.append(f"ROCE is low at {roce_value:.2f}%.")
+
+                if pd.notna(debt_value):
+                    if debt_value < 0.5:
+                        quality_points.append(1)
+                        summary_evidence.append(f"Debt-to-equity is low at {debt_value:.2f}.")
+                    elif debt_value >= 1:
+                        risk_points.append(1)
+                        summary_evidence.append(f"Debt-to-equity is elevated at {debt_value:.2f}.")
+
+                if pd.notna(current_ratio_value):
+                    if current_ratio_value >= 1.5:
+                        quality_points.append(1)
+                        summary_evidence.append(f"Current ratio indicates reasonable liquidity at {current_ratio_value:.2f}.")
+                    elif current_ratio_value < 1:
+                        risk_points.append(1)
+                        summary_evidence.append(f"Current ratio is below 1.0 ({current_ratio_value:.2f}), which may indicate liquidity pressure.")
+
+            if isinstance(growth, pd.DataFrame) and not growth.empty and "yoy_growth_pct" in growth.columns:
+                for growth_metric in ["revenue", "net_income"]:
+                    growth_rows = growth[growth["metric"].astype(str).str.lower() == growth_metric]
+                    growth_rows = growth_rows.dropna(subset=["yoy_growth_pct"])
+                    if not growth_rows.empty:
+                        latest_growth = pd.to_numeric(growth_rows.sort_values("reporting_period").iloc[-1]["yoy_growth_pct"], errors="coerce")
+                        if pd.notna(latest_growth):
+                            growth_signals.append(latest_growth)
+                            summary_evidence.append(f"Latest {growth_metric.replace('_', ' ')} year-over-year growth is {latest_growth:.2f}%.")
+
+            if isinstance(cash_flow, pd.DataFrame) and not cash_flow.empty and "free_cash_flow" in cash_flow.columns:
+                latest_fcf = pd.to_numeric(cash_flow.sort_values("reporting_period").iloc[-1]["free_cash_flow"], errors="coerce")
+                if pd.notna(latest_fcf):
+                    if latest_fcf > 0:
+                        quality_points.append(1)
+                        summary_evidence.append("Latest reported free cash flow is positive.")
+                    else:
+                        risk_points.append(1)
+                        summary_evidence.append("Latest reported free cash flow is negative.")
+
+            quality_score = sum(quality_points)
+            if quality_score >= 2:
+                quality_label = "Strong indicators"
+            elif quality_score <= -1:
+                quality_label = "Needs attention"
+            else:
+                quality_label = "Mixed / moderate indicators"
+
+            if growth_signals and all(value > 0 for value in growth_signals):
+                growth_label = "Positive reported growth"
+            elif growth_signals and all(value < 0 for value in growth_signals):
+                growth_label = "Declining reported growth"
+            elif growth_signals:
+                growth_label = "Mixed growth signals"
+            else:
+                growth_label = "Growth data unavailable"
+
+            risk_score = len(risk_points)
+            if risk_score == 0 and str(insights.get("risk_level", "")).lower() in ["low", "low risk"]:
+                risk_label = "Low based on available signals"
+            elif risk_score >= 2 or str(insights.get("risk_level", "")).lower() in ["high", "high risk"]:
+                risk_label = "Elevated - review risk factors"
+            else:
+                risk_label = "Moderate / requires further review"
+
+            if quality_score >= 2 and growth_label == "Positive reported growth" and risk_score == 0:
+                verdict = "Promising financial indicators; continue valuation and business research"
+            elif quality_score <= -1 or risk_score >= 2 or growth_label == "Declining reported growth":
+                verdict = "Several cautionary indicators; investigate before forming an investment view"
+            else:
+                verdict = "Mixed indicators; further research is needed"
+
+            summary_col1, summary_col2, summary_col3 = st.columns(3)
+            summary_col1.metric("Financial Quality", quality_label)
+            summary_col2.metric("Growth Outlook", growth_label)
+            summary_col3.metric("Financial Risk", risk_label)
+
+            st.markdown(f"### Research Verdict: {verdict}")
+            if summary_evidence:
+                st.markdown("#### Evidence behind the summary")
+                for evidence_item in summary_evidence:
+                    st.write(f"- {evidence_item}")
+            else:
+                st.info("Not enough usable financial metrics to generate a summary. Review the data coverage and statements above.")
+            st.caption("This rule-based summary uses available reported metrics. It does not evaluate share valuation, future events, or your personal risk profile.")
+
+
+    st.divider()
+    st.subheader("Peer Company Comparison")
+    st.caption("Compare two NSE companies using the same financial data pipeline.")
+
+    peer_col1, peer_col2 = st.columns(2)
+
+    with peer_col1:
+        peer_symbol_a = st.text_input(
+            "First Company Symbol",
+            value="INFY",
+            key="peer_symbol_a",
+        ).strip().upper()
+
+    with peer_col2:
+        peer_symbol_b = st.text_input(
+            "Second Company Symbol",
+            value="TCS",
+            key="peer_symbol_b",
+        ).strip().upper()
+
+    if st.button("Compare Companies", key="compare_companies_button"):
+        if not peer_symbol_a or not peer_symbol_b:
+            st.warning("Enter both NSE stock symbols.")
+        elif peer_symbol_a == peer_symbol_b:
+            st.warning("Enter two different company symbols to compare.")
+        else:
+            try:
+                with st.spinner("Fetching and comparing company financials..."):
+                    peer_data_a = process_financial_data(
+                        fetch_company_financial_data(
+                            peer_symbol_a,
+                            frequency=frequency,
+                            historical_period="5y",
+                        )
+                    )
+                    peer_data_b = process_financial_data(
+                        fetch_company_financial_data(
+                            peer_symbol_b,
+                            frequency=frequency,
+                            historical_period="5y",
+                        )
+                    )
+
+                    def extract_peer_metrics(company_data):
+                        metrics = {
+                            "revenue_growth": None,
+                            "net_income_growth": None,
+                            "roe_pct": None,
+                            "roce_pct": None,
+                            "debt_to_equity": None,
+                            "current_ratio": None,
+                            "free_cash_flow": None,
+                        }
+
+                        company_growth = company_data.get("growth_analysis")
+                        if isinstance(company_growth, pd.DataFrame) and not company_growth.empty:
+                            for metric_name, output_name in [
+                                ("revenue", "revenue_growth"),
+                                ("net_income", "net_income_growth"),
+                            ]:
+                                metric_rows = company_growth[
+                                    company_growth["metric"].astype(str).str.lower() == metric_name
+                                ].copy()
+                                if not metric_rows.empty and "yoy_growth_pct" in metric_rows.columns:
+                                    metric_rows = metric_rows.sort_values("reporting_period")
+                                    metrics[output_name] = metric_rows.iloc[-1]["yoy_growth_pct"]
+
+                        company_health = company_data.get("financial_health_analysis")
+                        if isinstance(company_health, pd.DataFrame) and not company_health.empty:
+                            latest_health_row = company_health.sort_values("reporting_period").iloc[-1]
+                            for metric_name in [
+                                "roe_pct",
+                                "roce_pct",
+                                "debt_to_equity",
+                                "current_ratio",
+                            ]:
+                                if metric_name in latest_health_row.index:
+                                    metrics[metric_name] = latest_health_row[metric_name]
+
+                        company_cash_flow = company_data.get("cash_flow_analysis")
+                        if isinstance(company_cash_flow, pd.DataFrame) and not company_cash_flow.empty:
+                            latest_cash_flow_row = company_cash_flow.sort_values("reporting_period").iloc[-1]
+                            if "free_cash_flow" in latest_cash_flow_row.index:
+                                metrics["free_cash_flow"] = latest_cash_flow_row["free_cash_flow"]
+
+                        return metrics
+
+                    comparison = compare_companies(
+                        extract_peer_metrics(peer_data_a),
+                        extract_peer_metrics(peer_data_b),
+                    )
+                    comparison = comparison.rename(
+                        columns={
+                            "Company A": peer_symbol_a,
+                            "Company B": peer_symbol_b,
+                        }
+                    )
+                    st.session_state["peer_comparison_results"] = comparison
+                    st.session_state["peer_comparison_symbols"] = (
+                        peer_symbol_a,
+                        peer_symbol_b,
+                    )
+            except Exception as error:
+                st.error(f"Company comparison failed: {error}")
+
+    if "peer_comparison_results" in st.session_state:
+        comparison_symbols = st.session_state.get("peer_comparison_symbols", ("Company A", "Company B"))
+        st.subheader(
+            f"{comparison_symbols[0]} vs {comparison_symbols[1]}"
+        )
+
+        comparison_display = st.session_state["peer_comparison_results"].copy()
+
+        percentage_metrics = {
+            "Revenue Growth",
+            "Net Income Growth",
+            "Roe Pct",
+            "Roce Pct",
+        }
+        ratio_metrics = {
+            "Debt To Equity",
+            "Current Ratio",
+        }
+
+        for column in comparison_display.columns:
+            if column == "Metric":
+                continue
+
+            def format_comparison_value(metric, value):
+                if pd.isna(value):
+                    return "N/A"
+
+                numeric_value = pd.to_numeric(value, errors="coerce")
+                if pd.isna(numeric_value):
+                    return str(value)
+
+                if metric in percentage_metrics:
+                    return f"{numeric_value:.2f}%"
+
+                if metric in ratio_metrics:
+                    return f"{numeric_value:.2f}"
+
+                if metric == "Free Cash Flow":
+                    return f"₹{numeric_value / 10000000:,.2f} Cr"
+
+                return f"{numeric_value:,.2f}"
+
+            comparison_display[column] = comparison_display.apply(
+                lambda row: format_comparison_value(row["Metric"], row[column]),
+                axis=1,
+            )
+
+        st.dataframe(
+            comparison_display,
+            use_container_width=True,
+            hide_index=True,
+        )
+        st.caption(
+            "Growth, ROE and ROCE are shown as percentages. Debt-to-equity and current ratio are rounded to two decimals. "
+            "Free cash flow is shown in ₹ Crore. Values use the latest available period; missing data is shown as N/A. "
+            "This comparison is informational, not investment advice."
+        )
 
 st.divider()
 

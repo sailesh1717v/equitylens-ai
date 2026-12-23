@@ -70,8 +70,6 @@ def fetch_historical_data(symbol, period="1y", interval="1d"):
 
 
 def fetch_company_profile(symbol):
-    """Fetch basic company information from Yahoo Finance."""
-
     if not symbol or not symbol.strip():
         raise ValueError("Stock symbol cannot be empty.")
 
@@ -93,7 +91,16 @@ def fetch_company_profile(symbol):
             "marketCap",
             "currency",
             "country",
-            "exchange"
+            "exchange",
+            "trailingPE",
+            "forwardPE",
+            "priceToBook",
+            "pegRatio",
+            "priceToSalesTrailing12Months",
+            "enterpriseValue",
+            "enterpriseToEbitda",
+            "dividendYield",
+            "profitMargins",
         ]
 
         profile = {
@@ -115,7 +122,6 @@ def fetch_company_profile(symbol):
         raise RuntimeError(
             f"Failed to fetch company profile for {symbol}: {error}"
         ) from error
-
 
 def fetch_financial_statements(
     symbol,
