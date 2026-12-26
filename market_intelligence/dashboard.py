@@ -9,7 +9,8 @@ from market_data.financial_data_service import fetch_company_financial_data
 from analysis.financial_data_pipeline import process_financial_data
 from analysis.company_research_insights import generate_company_insights
 from analysis.peer_comparison import compare_companies
-
+from intelligence.financial_copilot import answer_financial_question
+from intelligence.financial_copilot_context import build_copilot_context
 
 @st.cache_data(ttl=3600)
 def fetch_valuation_data(symbol):
@@ -55,6 +56,79 @@ st.caption(
     "Technical screening, momentum detection, breakout analysis, "
     "volume intelligence and financial-strength evaluation."
 )
+
+if "copilot_messages" not in st.session_state:
+    st.session_state["copilot_messages"] = []
+
+
+def submit_copilot_question():
+    question = st.session_state.get("copilot_question", "").strip()
+    if question:
+        st.session_state["copilot_pending_question"] = question
+        st.session_state["copilot_question"] = ""
+
+
+@st.dialog("EquityLens AI Finance Copilot", width="large")
+def finance_copilot_dialog():
+    st.caption("Financial research assistant powered by EquityLens AI")
+
+    available_context = []
+    if st.session_state.get("market_results") is not None:
+        available_context.append("Technical Screener")
+    if st.session_state.get("financial_results") is not None:
+        available_context.append("Financial Strength")
+    if st.session_state.get("company_research_data") is not None:
+        available_context.append("Company Research")
+    if st.session_state.get("peer_comparison_results") is not None:
+        available_context.append("Peer Comparison")
+
+    if available_context:
+        st.caption("Dashboard data loaded: " + " · ".join(available_context))
+    else:
+        st.caption("No dashboard results loaded yet. You can still ask general finance questions.")
+
+    pending_question = st.session_state.pop("copilot_pending_question", None)
+
+    if pending_question:
+        st.session_state["copilot_messages"].append(
+            {"role": "user", "content": pending_question}
+        )
+        context = build_copilot_context(st.session_state)
+        with st.spinner("Analyzing your question and available dashboard data..."):
+            try:
+                answer = answer_financial_question(pending_question, context)
+            except Exception as error:
+                answer = f"Copilot couldn't complete the request: {error}"
+        st.session_state["copilot_messages"].append(
+            {"role": "assistant", "content": answer}
+        )
+
+    with st.container(height=420, border=True):
+        if not st.session_state["copilot_messages"]:
+            st.markdown("### Welcome to Finance Copilot")
+            st.write("Ask about financial metrics, company research, screener signals, or loaded peer comparisons.")
+            st.caption("Example: Compare INFY and TCS using the peer comparison data loaded in the dashboard.")
+        else:
+            for message in st.session_state["copilot_messages"]:
+                with st.chat_message(message["role"]):
+                    st.markdown(message["content"])
+
+    with st.form("copilot_chat_form", clear_on_submit=True):
+        st.text_input(
+            "Ask a financial question",
+            placeholder="e.g. Compare INFY and TCS using the loaded financial data",
+            key="copilot_question",
+        )
+        st.form_submit_button(
+            "Send",
+            type="primary",
+            width="stretch",
+            on_click=submit_copilot_question,
+        )
+
+
+if st.button("💬 Finance Copilot", key="copilot_toggle", type="primary"):
+    finance_copilot_dialog()
 
 st.sidebar.header("Market Intelligence")
 
@@ -1431,6 +1505,11 @@ elif section == "Company Research":
                     comparison = compare_companies(
                         extract_peer_metrics(peer_data_a),
                         extract_peer_metrics(peer_data_b),
+                    )
+                    st.session_state["peer_comparison_results"] = comparison
+                    st.session_state["peer_comparison_symbols"] = (
+                        peer_symbol_a,
+                        peer_symbol_b,
                     )
                     comparison = comparison.rename(
                         columns={
