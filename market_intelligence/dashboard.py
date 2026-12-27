@@ -11,6 +11,7 @@ from analysis.company_research_insights import generate_company_insights
 from analysis.peer_comparison import compare_companies
 from intelligence.financial_copilot import answer_financial_question
 from intelligence.financial_copilot_context import build_copilot_context
+from intelligence.watchlist_manager import load_watchlist, add_company, remove_company
 
 @st.cache_data(ttl=3600)
 def fetch_valuation_data(symbol):
@@ -138,6 +139,7 @@ section = st.sidebar.radio(
         "Technical Screener",
         "Financial Strength",
         "Company Research",
+        "Earnings Intelligence",
     ],
 )
 
@@ -956,6 +958,36 @@ elif section == "Company Research":
         "Financial Data Frequency",
         ["annual", "quarterly"],
     )
+    st.subheader("Company Watchlist")
+
+    watchlist_symbol = st.text_input(
+        "Add NSE Symbol to Watchlist",
+        placeholder="INFY or TCS",
+        key="watchlist_add_symbol",
+    ).strip().upper()
+
+    if st.button("Add to Watchlist", key="watchlist_add_button"):
+        if not watchlist_symbol:
+            st.warning("Enter a stock symbol.")
+        elif add_company(watchlist_symbol):
+            st.success(f"{watchlist_symbol} added.")
+        else:
+            st.info("Symbol is already in watchlist.")
+
+    watchlist = load_watchlist()
+
+    if watchlist:
+        for watch_symbol in watchlist:
+            watch_col1, watch_col2 = st.columns([3, 1])
+            watch_col1.write(watch_symbol)
+
+            if watch_col2.button("Remove", key=f"remove_watchlist_{watch_symbol}"):
+                remove_company(watch_symbol)
+                st.rerun()
+    else:
+        st.caption("Your watchlist is empty.")
+
+    st.divider()
 
     if st.button("Analyze Company", type="primary"):
 
@@ -1582,6 +1614,114 @@ elif section == "Company Research":
             "Free cash flow is shown in ₹ Crore. Values use the latest available period; missing data is shown as N/A. "
             "This comparison is informational, not investment advice."
         )
+elif section == "Earnings Intelligence":
+    st.header("Earnings Intelligence")
+    st.caption(
+        "Collect quarterly financial statements for your watchlist, "
+        "compare stored collections, and review significant changes."
+    )
+
+    from intelligence.quarterly_results_collector import collect_quarterly_results
+    from intelligence.earnings_intelligence_service import generate_earnings_intelligence
+
+    watchlist = load_watchlist()
+
+    if not watchlist:
+        st.info("Add companies to your watchlist in Company Research first.")
+    else:
+        st.write("Watchlist:", ", ".join(watchlist))
+
+        action_col1, action_col2 = st.columns(2)
+
+        if action_col1.button("Collect Quarterly Results", type="primary"):
+            with st.spinner("Collecting quarterly financial data..."):
+                try:
+                    results = collect_quarterly_results()
+                    st.session_state["quarterly_collection_results"] = results
+                except Exception as error:
+                    st.error(f"Quarterly collection failed: {error}")
+                    results = {}
+
+            for symbol, result in results.items():
+                if result.get("status") == "success":
+                    st.success(f"{symbol}: Quarterly data collected")
+                else:
+                    st.error(f"{symbol}: {result.get('error', 'Collection failed')}")
+
+        if action_col2.button("Analyze Earnings Intelligence"):
+            with st.spinner("Comparing stored quarterly results and detecting changes..."):
+                try:
+                    intelligence_results = generate_earnings_intelligence()
+                    st.session_state["earnings_intelligence_results"] = intelligence_results
+                except Exception as error:
+                    st.error(f"Earnings analysis failed: {error}")
+
+        intelligence_results = st.session_state.get("earnings_intelligence_results")
+
+        if intelligence_results:
+            st.divider()
+            st.subheader("Earnings Analysis Results")
+
+            for symbol, result in intelligence_results.items():
+                with st.expander(f"{symbol} — {result.get('status', 'unknown').replace('_', ' ').title()}"):
+                    status = result.get("status")
+
+                    if status == "success":
+                        comparison = result.get("comparison", {})
+                        alerts = result.get("alerts", [])
+
+                        st.markdown("#### Quarterly Financial Comparison")
+
+                        comparison_rows = []
+                        for statement_type, metrics in comparison.items():
+                            for metric, values in metrics.items():
+                                if not values:
+                                    continue
+
+                                comparison_rows.append({
+                                    "Statement": statement_type.title(),
+                                    "Metric": metric.replace("_", " ").title(),
+                                    "Current": values.get("current"),
+                                    "Previous": values.get("previous"),
+                                    "Change": values.get("change"),
+                                    "Growth %": values.get("growth_percent"),
+                                })
+
+                        if comparison_rows:
+                            comparison_df = pd.DataFrame(comparison_rows)
+                            st.dataframe(
+                                comparison_df,
+                                use_container_width=True,
+                                hide_index=True,
+                            )
+                        else:
+                            st.info("No comparable financial metrics were found in the stored results.")
+
+                        st.markdown("#### Financial Change Alerts")
+
+                        if alerts:
+                            alerts_df = pd.DataFrame(alerts)
+                            st.dataframe(
+                                alerts_df,
+                                use_container_width=True,
+                                hide_index=True,
+                            )
+                        else:
+                            st.success("No threshold-based financial change alerts detected.")
+
+                    elif status == "insufficient_data":
+                        st.info(result.get("message", "More quarterly collections are required to compare results."))
+
+                    elif status == "failed":
+                        st.error(result.get("error", "Earnings analysis failed."))
+
+                    else:
+                        st.warning("No earnings intelligence result is available for this company.")
+
+            st.caption(
+                "Comparisons and alerts depend on the stored provider data and collection history. "
+                "They are analytical indicators, not investment advice."
+            )
 
 st.divider()
 
