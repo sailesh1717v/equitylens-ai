@@ -40,6 +40,17 @@ EquityLens AI is a Python project that brings together market screening, company
 - Expand selected financial query terms, combine rankings with Reciprocal Rank Fusion, and rerank candidates with a Cross-Encoder.
 - Generate question answers through the Groq API with source document and page references.
 
+### Earnings Intelligence (Phase 16)
+- Maintain a local company watchlist with add/remove controls in the dashboard.
+- Collect quarterly financial statement snapshots for watchlist companies through the Yahoo Finance data pipeline.
+- Store successive collections locally and compare the newest available snapshot with the previous stored one.
+- Calculate absolute and percentage changes across supported income statement, balance sheet, and cash-flow metrics.
+- Flag selected significant declines or debt increases using configurable rule thresholds.
+- Generate a concise Groq-powered earnings summary from the supplied comparison and detected alerts, with instructions to avoid unsupported figures and investment recommendations.
+- Show insufficient-data or collection-failure states when history or provider data is missing.
+
+**Monitoring scope:** The current implementation is user-triggered collection and comparison. It does not run a background scheduler or automatically notify users when a company reports results.
+
 ### Finance Copilot
 - Finance-focused conversational assistant integrated into the dashboard.
 - Answers general financial concept questions and interprets loaded screener, company research, valuation, and peer-comparison data.
@@ -53,7 +64,7 @@ EquityLens AI is a Python project that brings together market screening, company
 | Market Intelligence Dashboard | Streamlit app | NSE technical screening, financial strength, company research, valuation information, peer comparison, and Finance Copilot |
 | Document Research | CLI | Report ingestion, hybrid retrieval, reranking, LLM answer, and document/page sources |
 | Company Financial Research | CLI | Company profile, historical prices, statements, financial analysis, scoring, and report-based business intelligence |
-| Company Comparison | CLI | Financial and competitive comparison for a target company and supplied competitor tickers |
+| Company Comparison | CLI | Financial and competitive comparison for a target company and supplied competitor tickers |\n| Earnings Intelligence | Dashboard | Watchlist-based quarterly data collection, stored-history comparison, rule-based alerts, and AI-generated summaries |
 
 ## Architecture
 
@@ -64,7 +75,7 @@ EquityLens AI
 │   ├── Technical Indicators, Ranking + Custom Screening
 │   ├── Financial Strength + Company Research
 │   ├── Valuation + Peer Comparison
-│   └── Finance Copilot (dashboard context + Groq LLM)
+│   ├── Finance Copilot (dashboard context + Groq LLM)\n│   └── Earnings Intelligence (watchlist + snapshots + alerts + summary)
 │
 ├── CLI Research Workflows
 │   ├── Document Ingestion + OCR + Metadata
@@ -78,7 +89,7 @@ EquityLens AI
 ├── ingestion/         PDF/image validation, OCR, metadata, chunking
 ├── retrieval/         Vector, BM25, hybrid retrieval, query expansion, reranking
 ├── generation/        Context, prompts, LLM answers, citations, business insights
-├── intelligence/      Company profiles, comparison, evidence, copilot
+├── intelligence/      Company profiles, comparison, evidence, copilot, earnings analysis, watchlist
 ├── market_data/       Yahoo Finance data access and normalization
 ├── market_intelligence/ Dashboard, indicators, screeners, ranking, caching
 ├── evaluation/        Retrieval evaluation utilities
@@ -204,7 +215,7 @@ The repository includes unit and offline tests for ingestion, retrieval, analysi
 
 ## Future Work
 
-Potential areas for continued development include stronger claim-level evidence checks, broader and reproducible retrieval benchmarks, more robust financial metric coverage, end-to-end integration tests, improved valuation methodology, and deployment hardening.
+Potential areas for continued development include scheduled earnings collection and notifications, stronger claim-level evidence checks, broader and reproducible retrieval benchmarks, more robust financial metric coverage, end-to-end integration tests, improved valuation methodology, and deployment hardening.
 
 ## Author
 
