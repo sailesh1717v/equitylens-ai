@@ -33,10 +33,8 @@ def search_documents_bm25(
 
     if company:
         filters.append({"company": {"$eq": company}})
-
     if financial_year:
         filters.append({"financial_year": {"$eq": financial_year}})
-
     query_args = {
         "include": ["documents", "metadatas"]
     }

@@ -1,10 +1,51 @@
 {
     "INFY": {
         "status": "success",
-        "financial_statements": {
-            "income": "      metric    original_metric reporting_period         value currency            unit statement_type  frequency         source\n0     ebitda  Normalized EBITDA       2026-09-30  1.152000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n1     ebitda  Normalized EBITDA       2026-06-30  1.282000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n2     ebitda  Normalized EBITDA       2026-03-31  1.334000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n3     ebitda  Normalized EBITDA       2025-12-31  1.146000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n4     ebitda  Normalized EBITDA       2025-09-30  1.286000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n..       ...                ...              ...           ...      ...             ...            ...        ...            ...\n100  revenue  Operating Revenue       2026-03-31  5.040000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n101  revenue  Operating Revenue       2025-12-31  5.099000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n102  revenue  Operating Revenue       2025-09-30  5.076000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n103  revenue  Operating Revenue       2025-06-30           NaN      INR  currency_units         income  quarterly  Yahoo Finance\n104  revenue  Operating Revenue       2025-03-31           NaN      INR  currency_units         income  quarterly  Yahoo Finance\n\n[105 rows x 9 columns]",
-            "balance": "                   metric            original_metric reporting_period         value  ...            unit statement_type  frequency         source\n0              total_debt                 Total Debt       2026-09-30  5.160000e+08  ...  currency_units        balance  quarterly  Yahoo Finance\n1              total_debt                 Total Debt       2026-06-30  9.230000e+08  ...  currency_units        balance  quarterly  Yahoo Finance\n2              total_debt                 Total Debt       2026-03-31  9.670000e+08  ...  currency_units        balance  quarterly  Yahoo Finance\n3              total_debt                 Total Debt       2025-12-31  9.780000e+08  ...  currency_units        balance  quarterly  Yahoo Finance\n4              total_debt                 Total Debt       2025-09-30  9.860000e+08  ...  currency_units        balance  quarterly  Yahoo Finance\n..                    ...                        ...              ...           ...  ...             ...            ...        ...            ...\n128  cash_and_equivalents  Cash And Cash Equivalents       2026-03-31  2.341000e+09  ...  currency_units        balance  quarterly  Yahoo Finance\n129  cash_and_equivalents  Cash And Cash Equivalents       2025-12-31  2.216000e+09  ...  currency_units        balance  quarterly  Yahoo Finance\n130  cash_and_equivalents  Cash And Cash Equivalents       2025-09-30  3.539000e+09  ...  currency_units        balance  quarterly  Yahoo Finance\n131  cash_and_equivalents  Cash And Cash Equivalents       2025-06-30           NaN  ...  currency_units        balance  quarterly  Yahoo Finance\n132  cash_and_equivalents  Cash And Cash Equivalents       2025-03-31           NaN  ...  currency_units        balance  quarterly  Yahoo Finance\n\n[133 rows x 9 columns]",
-            "cashflow": "                           metric                original_metric reporting_period  ... statement_type  frequency         source\n0                  free_cash_flow                 Free Cash Flow       2026-09-30  ...       cashflow  quarterly  Yahoo Finance\n1                  free_cash_flow                 Free Cash Flow       2026-06-30  ...       cashflow  quarterly  Yahoo Finance\n2                  free_cash_flow                 Free Cash Flow       2026-03-31  ...       cashflow  quarterly  Yahoo Finance\n3                  free_cash_flow                 Free Cash Flow       2025-12-31  ...       cashflow  quarterly  Yahoo Finance\n4                  free_cash_flow                 Free Cash Flow       2025-09-30  ...       cashflow  quarterly  Yahoo Finance\n..                            ...                            ...              ...  ...            ...        ...            ...\n79  depreciation_and_amortization  Depreciation And Amortization       2026-06-30  ...       cashflow  quarterly  Yahoo Finance\n80  depreciation_and_amortization  Depreciation And Amortization       2026-03-31  ...       cashflow  quarterly  Yahoo Finance\n81  depreciation_and_amortization  Depreciation And Amortization       2025-12-31  ...       cashflow  quarterly  Yahoo Finance\n82  depreciation_and_amortization  Depreciation And Amortization       2025-09-30  ...       cashflow  quarterly  Yahoo Finance\n83  depreciation_and_amortization  Depreciation And Amortization       2025-03-31  ...       cashflow  quarterly  Yahoo Finance\n\n[84 rows x 9 columns]"
-        }
+        "history": [
+            {
+                "status": "success",
+                "financial_statements": {
+                    "income": "      metric    original_metric reporting_period         value currency            unit statement_type  frequency         source\n0     ebitda  Normalized EBITDA       2026-09-30  1.152000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n1     ebitda  Normalized EBITDA       2026-06-30  1.282000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n2     ebitda  Normalized EBITDA       2026-03-31  1.334000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n3     ebitda  Normalized EBITDA       2025-12-31  1.146000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n4     ebitda  Normalized EBITDA       2025-09-30  1.286000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n..       ...                ...              ...           ...      ...             ...            ...        ...            ...\n100  revenue  Operating Revenue       2026-03-31  5.040000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n101  revenue  Operating Revenue       2025-12-31  5.099000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n102  revenue  Operating Revenue       2025-09-30  5.076000e+09      INR  currency_units         income  quarterly  Yahoo Finance\n103  revenue  Operating Revenue       2025-06-30           NaN      INR  currency_units         income  quarterly  Yahoo Finance\n104  revenue  Operating Revenue       2025-03-31           NaN      INR  currency_units         income  quarterly  Yahoo Finance\n\n[105 rows x 9 columns]",
+                    "balance": "                   metric            original_metric reporting_period         value  ...            unit statement_type  frequency         source\n0              total_debt                 Total Debt       2026-09-30  5.160000e+08  ...  currency_units        balance  quarterly  Yahoo Finance\n1              total_debt                 Total Debt       2026-06-30  9.230000e+08  ...  currency_units        balance  quarterly  Yahoo Finance\n2              total_debt                 Total Debt       2026-03-31  9.670000e+08  ...  currency_units        balance  quarterly  Yahoo Finance\n3              total_debt                 Total Debt       2025-12-31  9.780000e+08  ...  currency_units        balance  quarterly  Yahoo Finance\n4              total_debt                 Total Debt       2025-09-30  9.860000e+08  ...  currency_units        balance  quarterly  Yahoo Finance\n..                    ...                        ...              ...           ...  ...             ...            ...        ...            ...\n128  cash_and_equivalents  Cash And Cash Equivalents       2026-03-31  2.341000e+09  ...  currency_units        balance  quarterly  Yahoo Finance\n129  cash_and_equivalents  Cash And Cash Equivalents       2025-12-31  2.216000e+09  ...  currency_units        balance  quarterly  Yahoo Finance\n130  cash_and_equivalents  Cash And Cash Equivalents       2025-09-30  3.539000e+09  ...  currency_units        balance  quarterly  Yahoo Finance\n131  cash_and_equivalents  Cash And Cash Equivalents       2025-06-30           NaN  ...  currency_units        balance  quarterly  Yahoo Finance\n132  cash_and_equivalents  Cash And Cash Equivalents       2025-03-31           NaN  ...  currency_units        balance  quarterly  Yahoo Finance\n\n[133 rows x 9 columns]",
+                    "cashflow": "                           metric                original_metric reporting_period  ... statement_type  frequency         source\n0                  free_cash_flow                 Free Cash Flow       2026-09-30  ...       cashflow  quarterly  Yahoo Finance\n1                  free_cash_flow                 Free Cash Flow       2026-06-30  ...       cashflow  quarterly  Yahoo Finance\n2                  free_cash_flow                 Free Cash Flow       2026-03-31  ...       cashflow  quarterly  Yahoo Finance\n3                  free_cash_flow                 Free Cash Flow       2025-12-31  ...       cashflow  quarterly  Yahoo Finance\n4                  free_cash_flow                 Free Cash Flow       2025-09-30  ...       cashflow  quarterly  Yahoo Finance\n..                            ...                            ...              ...  ...            ...        ...            ...\n79  depreciation_and_amortization  Depreciation And Amortization       2026-06-30  ...       cashflow  quarterly  Yahoo Finance\n80  depreciation_and_amortization  Depreciation And Amortization       2026-03-31  ...       cashflow  quarterly  Yahoo Finance\n81  depreciation_and_amortization  Depreciation And Amortization       2025-12-31  ...       cashflow  quarterly  Yahoo Finance\n82  depreciation_and_amortization  Depreciation And Amortization       2025-09-30  ...       cashflow  quarterly  Yahoo Finance\n83  depreciation_and_amortization  Depreciation And Amortization       2025-03-31  ...       cashflow  quarterly  Yahoo Finance\n\n[84 rows x 9 columns]"
+                }
+            },
+            {
+                "status": "failed",
+                "error": "API error"
+            },
+            {
+                "status": "success",
+                "financial_statements": {
+                    "income": {},
+                    "balance": {},
+                    "cashflow": {}
+                }
+            },
+            {
+                "status": "failed",
+                "error": "API error"
+            },
+            {
+                "status": "success",
+                "financial_statements": {
+                    "income": {},
+                    "balance": {},
+                    "cashflow": {}
+                }
+            },
+            {
+                "status": "failed",
+                "error": "API error"
+            },
+            {
+                "status": "success",
+                "financial_statements": {
+                    "income": {},
+                    "balance": {},
+                    "cashflow": {}
+                }
+            }
+        ]
     }
 }

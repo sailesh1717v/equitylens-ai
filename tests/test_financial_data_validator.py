@@ -85,3 +85,48 @@ def test_duplicate_records(valid_financial_data):
 def test_non_dataframe_input():
     with pytest.raises(TypeError, match="pandas DataFrame"):
         validate_financial_data([1, 2, 3])
+
+def test_infinite_financial_value(valid_financial_data):
+    data = valid_financial_data.copy()
+    data.loc[0, "value"] = float("inf")
+
+    result = validate_financial_data(data)
+
+    assert result["is_valid"] is False
+    assert "Financial values cannot be infinite." in result["errors"]
+
+
+def test_empty_metric_name(valid_financial_data):
+    data = valid_financial_data.copy()
+    data.loc[0, "metric"] = " "
+
+    result = validate_financial_data(data)
+
+    assert result["is_valid"] is False
+    assert "Metric contains empty names." in result["errors"]
+
+def test_empty_currency(valid_financial_data):
+    data = valid_financial_data.copy()
+    data.loc[0, "currency"] = ""
+
+    result = validate_financial_data(data)
+
+    assert any("empty currency" in warning for warning in result["warnings"])
+
+def test_empty_unit(valid_financial_data):
+    data = valid_financial_data.copy()
+    data.loc[0, "unit"] = ""
+
+    result = validate_financial_data(data)
+
+    assert any("empty unit" in warning for warning in result["warnings"])
+    
+def test_invalid_reporting_date(valid_financial_data):
+    data = valid_financial_data.copy()
+    data["reporting_period"] = data["reporting_period"].astype(object)
+    data.loc[0, "reporting_period"] = "not-a-date"
+
+    result = validate_financial_data(data)
+
+    assert result["is_valid"] is False
+    assert "Reporting periods contain invalid dates." in result["errors"]
