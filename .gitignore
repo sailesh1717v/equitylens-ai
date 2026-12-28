@@ -7,3 +7,11 @@ __pycache__/
 data/raw/
 data/chroma_db/
 data/market/cache/
+*.log
+.env.*
+.DS_Store
+__pycache__/
+.pytest_cache/
+data/market_cache/
+data/quarterly_results.json
+data/watchlist.json
