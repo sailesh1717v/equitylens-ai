@@ -1,70 +1,34 @@
 # EquityLens AI
 
-**AI-assisted financial research and market intelligence for Indian equities.**
+**An AI-assisted financial research and market intelligence platform for Indian equities.**
 
-EquityLens AI is a Python project that brings together market screening, company financial analysis, report-based research, peer comparison, and a finance-focused LLM copilot. It is designed to make stock research more organized and evidence-aware—not to automate investment decisions.
+EquityLens AI combines a Streamlit market dashboard, financial statement analysis, company research, document-grounded Q&A, peer comparison, and quarterly-results tracking in one Python project. It is designed to help users explore market data and company disclosures through explainable screening rules and evidence-oriented research workflows.
 
-> **Project status:** Actively developed. Includes a Streamlit market-intelligence dashboard and command-line research workflows. Market data is provider-dependent; scoring and summaries are analytical heuristics, not predictive or personalized investment advice.
+> **Project status:** Completed personal project with an actively developed codebase. Data availability and LLM output quality depend on external providers; this is a research and analysis tool, not an investment-advice or automated trading system.
 
-## Key Features
+## Highlights
 
-### Market Intelligence Dashboard
-- Streamlit dashboard for NSE stock screening and research.
-- Technical indicators including EMA-20, EMA-50, RSI-14, volume ratio, and daily price change.
-- Rank stocks using a rule-based technical score and signal classification.
-- Screen for momentum, breakout, and volume-breakout candidates.
-- Apply custom filters for price, RSI, volume, score, signal type, and EMA conditions.
-- Scan a configurable number of stocks from the included NSE market universe.
-- Yahoo Finance market data with caching where implemented.
-
-### Financial Strength Analysis
-- Fetch company profiles and annual or quarterly financial statements using `yfinance`.
-- Normalize and validate reported financial metrics before analysis.
-- Analyze revenue and earnings growth, profitability, returns, leverage, liquidity, and cash flow.
-- Generate a weighted financial score with category scores, strengths, weaknesses, and data-coverage information.
-- Screen stocks by financial strength and compare selected companies using available metrics.
-
-### Company Research and Comparison
-- Build company profiles from market data and analysis results.
-- Generate structured business research from indexed financial reports, including business overview, products, segments, competitive advantages, risks, and revenue sources.
-- Validate extracted report evidence and retain document/page references.
-- Compare companies using available financial and business information.
-- Produce competitor and peer-comparison reports; the peer selection and score methodology have limitations and should be reviewed against source data.
-
-### Financial Document Research (RAG)
-- Accept PDF and supported image reports; validate file types and financial content.
-- Extract PDF text and use Tesseract OCR for scanned pages and images.
-- Detect company and financial-year metadata, with manual fallback.
-- Chunk documents and store embeddings plus metadata in ChromaDB.
-- Retrieve evidence using dense vector search and BM25 keyword search.
-- Expand selected financial query terms, combine rankings with Reciprocal Rank Fusion, and rerank candidates with a Cross-Encoder.
-- Generate question answers through the Groq API with source document and page references.
-
-### Earnings Intelligence (Phase 16)
-- Maintain a local company watchlist with add/remove controls in the dashboard.
-- Collect quarterly financial statement snapshots for watchlist companies through the Yahoo Finance data pipeline.
-- Store successive collections locally and compare the newest available snapshot with the previous stored one.
-- Calculate absolute and percentage changes across supported income statement, balance sheet, and cash-flow metrics.
-- Flag selected significant declines or debt increases using configurable rule thresholds.
-- Generate a concise Groq-powered earnings summary from the supplied comparison and detected alerts, with instructions to avoid unsupported figures and investment recommendations.
-- Show insufficient-data or collection-failure states when history or provider data is missing.
-
-**Monitoring scope:** The current implementation is user-triggered collection and comparison. It does not run a background scheduler or automatically notify users when a company reports results.
-
-### Finance Copilot
-- Finance-focused conversational assistant integrated into the dashboard.
-- Answers general financial concept questions and interprets loaded screener, company research, valuation, and peer-comparison data.
-- Uses dashboard context as primary evidence for company-specific responses and is prompted to avoid inventing missing figures.
-- Does not provide personalized investment advice or guarantee market outcomes.
+- **Market intelligence dashboard:** Scan an NSE equity universe, inspect market moves, and filter candidates using technical indicators and custom screening criteria.
+- **Technical screening:** EMA 20/EMA 50, RSI, volume ratio, price change, rule-based ranking, and momentum/breakout filters.
+- **Financial strength screening:** Analyze available company statements using growth, profitability, balance-sheet, cash-flow, and financial-health metrics.
+- **Company research:** Combine company profile information, historical prices, financial statements, calculated metrics, and report-based business insights.
+- **Document research with RAG:** Ingest financial PDFs and images, extract text with OCR where needed, retrieve relevant passages using vector and BM25 search, fuse and rerank results, and generate answers with source references.
+- **Company and competitor comparison:** Compare financial metrics and business intelligence for a target company and supplied peer tickers.
+- **Finance Copilot:** Ask finance and company questions using dashboard research context, supported by a Groq-hosted language model.
+- **Earnings intelligence:** Maintain a local watchlist, collect quarterly statement snapshots, compare saved periods, flag selected financial changes, and generate evidence-based summaries.
+- **Evaluation utilities:** Check business evidence against retrieved passages, estimate answer groundedness using text matching, and run a small six-question keyword benchmark. These are lightweight diagnostic checks—not a validated semantic evaluation benchmark.
 
 ## Application Workflows
 
-| Workflow | Entry point | What it provides |
+| Workflow | Interface | What it provides |
 |---|---|---|
-| Market Intelligence Dashboard | Streamlit app | NSE technical screening, financial strength, company research, valuation information, peer comparison, and Finance Copilot |
-| Document Research | CLI | Report ingestion, hybrid retrieval, reranking, LLM answer, and document/page sources |
-| Company Financial Research | CLI | Company profile, historical prices, statements, financial analysis, scoring, and report-based business intelligence |
-| Company Comparison | CLI | Financial and competitive comparison for a target company and supplied competitor tickers |\n| Earnings Intelligence | Dashboard | Watchlist-based quarterly data collection, stored-history comparison, rule-based alerts, and AI-generated summaries |
+| Market Intelligence | Streamlit dashboard | NSE market scanning, technical indicators, ranking, and custom screening |
+| Financial Strength | Streamlit dashboard | Rule-based screening from available financial statement data |
+| Company Research | Dashboard / CLI | Profile, statements, metrics, financial analysis, and business insights |
+| Document Research | CLI / dashboard document workflow | Financial report ingestion, hybrid retrieval, reranking, LLM Q&A, and source references |
+| Company Comparison | CLI | Financial and business comparison for selected competitor tickers |
+| Finance Copilot | Streamlit dashboard | Finance Q&A using dashboard context and an LLM |
+| Earnings Intelligence | Streamlit dashboard | Watchlist, user-triggered quarterly collection, saved-history comparisons, alerts, and AI summaries |
 
 ## Architecture
 
@@ -72,47 +36,47 @@ EquityLens AI is a Python project that brings together market screening, company
 EquityLens AI
 ├── Streamlit Market Intelligence Dashboard
 │   ├── NSE Market Universe + Yahoo Finance Data
-│   ├── Technical Indicators, Ranking + Custom Screening
+│   ├── Indicators, Ranking + Custom Screening
 │   ├── Financial Strength + Company Research
 │   ├── Valuation + Peer Comparison
-│   ├── Finance Copilot (dashboard context + Groq LLM)\n│   └── Earnings Intelligence (watchlist + snapshots + alerts + summary)
+│   ├── Finance Copilot
+│   └── Earnings Intelligence + Watchlist
 │
 ├── CLI Research Workflows
-│   ├── Document Ingestion + OCR + Metadata
+│   ├── PDF / Image Ingestion + OCR + Metadata
 │   ├── Chunking + Sentence Transformer Embeddings
 │   ├── ChromaDB + BM25 Hybrid Retrieval
-│   ├── RRF + Cross-Encoder Reranking
+│   ├── Reciprocal Rank Fusion + Cross-Encoder Reranking
 │   ├── Groq Answer Generation + Source References
-│   └── Yahoo Finance Statements + Financial Analysis
+│   └── Financial Data + Company Comparison
 │
-├── analysis/          Financial metrics, ratios, growth, scoring
-├── ingestion/         PDF/image validation, OCR, metadata, chunking
-├── retrieval/         Vector, BM25, hybrid retrieval, query expansion, reranking
-├── generation/        Context, prompts, LLM answers, citations, business insights
-├── intelligence/      Company profiles, comparison, evidence, copilot, earnings analysis, watchlist
-├── market_data/       Yahoo Finance data access and normalization
-├── market_intelligence/ Dashboard, indicators, screeners, ranking, caching
-├── evaluation/        Retrieval evaluation utilities
-└── tests/             Unit and offline test modules
+├── analysis/              Financial metrics, ratios, growth, scoring
+├── ingestion/             File validation, OCR, metadata, chunking
+├── retrieval/             Vector/BM25 search, query expansion, reranking
+├── generation/             Prompts, context, LLM answers, citations, insights
+├── intelligence/           Company research, comparisons, copilot, earnings
+├── market_data/             Yahoo Finance access and data normalization
+├── market_intelligence/     Dashboard, indicators, screeners, ranking, caching
+├── evaluation/              Evidence, groundedness, benchmark, retrieval evaluation
+├── storage/                 Embeddings and ChromaDB vector store
+└── tests/                   Unit and offline test modules
 ```
 
 ## Technology Stack
 
-| Area | Technologies |
+| Area | Tools |
 |---|---|
 | Language | Python |
 | Dashboard | Streamlit |
 | Data processing | pandas |
 | Market data | yfinance / Yahoo Finance |
-| Financial analysis | Custom Python modules |
-| Document processing | PyMuPDF, Pillow |
-| OCR | pytesseract + Tesseract OCR engine |
+| Document processing | PyMuPDF, Pillow, pytesseract |
+| OCR engine | Tesseract OCR |
 | Tokenization | tiktoken |
-| Embeddings | Sentence Transformers, `all-MiniLM-L6-v2` |
-| Vector database | ChromaDB |
-| Keyword search | rank-bm25 |
-| Hybrid retrieval | Reciprocal Rank Fusion |
-| Reranking | Sentence Transformers Cross-Encoder |
+| Embeddings | Sentence Transformers — `all-MiniLM-L6-v2` |
+| Vector storage | ChromaDB |
+| Keyword retrieval | rank-bm25 |
+| Retrieval pipeline | Hybrid search, Reciprocal Rank Fusion, Cross-Encoder reranking |
 | LLM | Groq API (default document-answer model: `openai/gpt-oss-120b`) |
 | Configuration | python-dotenv |
 | Testing | pytest / unittest |
@@ -120,14 +84,15 @@ EquityLens AI
 ## Getting Started
 
 ### Prerequisites
+
 - Python 3.10+
 - Git and pip
-- Internet access for market-data requests, LLM calls, and initial model downloads
+- Internet access for market data, Groq requests, and initial embedding/reranker model downloads
 - Groq API key for LLM-backed workflows
-- Tesseract OCR installed and available on your system `PATH` for OCR
+- Tesseract OCR installed and available on your system `PATH`
 - Streamlit installed to run the dashboard
 
-### 1. Clone and set up the environment
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/sailesh1717v/equitylens-ai.git
@@ -145,7 +110,7 @@ source .venv/bin/activate
 .venv\Scripts\Activate.ps1
 ```
 
-### 2. Install Python dependencies
+### 2. Install dependencies
 
 ```bash
 python -m pip install --upgrade pip
@@ -159,69 +124,68 @@ pip install streamlit
 - **Ubuntu / Debian:** `sudo apt install tesseract-ocr`
 - **Windows:** Install Tesseract OCR and add its installation directory to `PATH`.
 
-Verify:
+Confirm installation:
 ```bash
 tesseract --version
 ```
 
-### 4. Configure Groq
+### 4. Configure the Groq API key
 
-Create `key.env` in the repository root:
+Create a local `key.env` file in the repository root:
 
 ```env
 GROQ_API_KEY=your_groq_api_key
 ```
 
-Keep credentials private. The repository's `.gitignore` is intended to exclude local secrets.
+Do not commit API keys or other credentials. The repository's `.gitignore` is intended to keep local secrets and generated artifacts out of version control.
 
-### 5. Run the dashboard
+### 5. Launch the dashboard
 
 ```bash
 streamlit run market_intelligence/dashboard.py
 ```
 
-### 6. Run the command-line workflows
+### 6. Run CLI workflows
 
 ```bash
 python main.py
 ```
 
-Choose Document Research, Company Financial Research, or Company Comparison from the CLI menu.
+Use the CLI menu to select document research, company financial research, or company comparison. For report research, provide a supported financial report PDF or image when prompted. Local source documents and generated vector-store data should remain on your machine.
 
-For document research, place reports in the local `data/raw/` directory or provide the supported file path when prompted. The generated ChromaDB collection and local report files are intended to stay out of version control.
+## Tests
 
-## Testing and Evaluation
-
-Run the automated test suite:
+Run the automated tests with:
 
 ```bash
 pytest -q
 ```
 
-The repository includes unit and offline tests for ingestion, retrieval, analysis, scoring, market data handling, company intelligence, and comparison workflows. Retrieval evaluation utilities are available under `evaluation/`.
+The test suite covers document ingestion and validation, chunking, retrieval, answer generation, financial metrics and scoring, market data processing, company intelligence, comparisons, earnings workflows, and evaluation utilities.
 
-**Tests are not claimed as passing here:** run the suite in your own configured environment and review any external-service or model-download requirements. Live Yahoo Finance and Groq integrations should be checked separately.
+**No test-pass count is stated in this README.** Run the suite in your own environment and review any tests that require external APIs, network access, or model downloads. Live Yahoo Finance and Groq integrations should also be checked separately.
 
-## Limitations and Responsible Use
+## Design Notes and Limitations
 
-- Yahoo Finance / `yfinance` data may be incomplete, delayed, unavailable, or mapped differently from official filings.
-- NSE ticker coverage and statement history vary by company.
-- Technical and financial scores use fixed rules or weights; they are heuristic screening aids, not validated forecasts.
-- Company valuation metrics depend on provider coverage and definitions; they do not constitute a full intrinsic valuation model.
-- Report validation, metadata detection, query expansion, and some citation matching use heuristics.
-- LLM-generated answers can still contain errors. Verify important claims and figures against original company disclosures and retrieved source pages.
-- Competitor identification and comparisons may be limited by selected tickers, data coverage, and available report evidence.
-- The dashboard and CLI are research tools; they do not guarantee returns, issue trade signals as financial advice, or account for an individual's risk profile.
+- Market and financial data are sourced primarily from Yahoo Finance through `yfinance`; fields may be missing, delayed, inconsistent, or differ from official filings.
+- NSE coverage and financial statement history depend on provider availability and ticker mapping.
+- Technical and financial scores are rule-based heuristics, not predictive models or validated investment signals.
+- Valuation outputs are data-driven indicators and do not represent a complete intrinsic valuation.
+- Document validation, company/year extraction, query expansion, and citation matching use heuristic methods.
+- Groundedness and benchmark evaluation use text matching and keyword checks; their scores should not be interpreted as reliable measures of factual correctness or model performance.
+- LLM responses may contain errors even when source references are provided. Verify material claims against original company disclosures.
+- Earnings collection and comparison are user-triggered; the project does not currently provide scheduled background monitoring or push notifications.
+- EquityLens AI does not execute trades, guarantee returns, or provide personalized financial advice.
 
-## Future Work
+## Future Improvements
 
-Potential areas for continued development include scheduled earnings collection and notifications, stronger claim-level evidence checks, broader and reproducible retrieval benchmarks, more robust financial metric coverage, end-to-end integration tests, improved valuation methodology, and deployment hardening.
+Potential next steps include stronger semantic claim verification, reproducible evaluation with labeled datasets, integration and CI testing, scheduled earnings collection and notifications, broader provider coverage, deployment configuration, and more robust valuation methodology.
 
 ## Author
 
 **Sai Sailesh**  
-[GitHub Profile](https://github.com/sailesh1717v) · [LinkedIn](https://www.linkedin.com/in/gsaisailesh/)
+[GitHub](https://github.com/sailesh1717v) · [LinkedIn](https://www.linkedin.com/in/gsaisailesh/)
 
 ---
 
-*EquityLens AI is an independent software project for financial research and document analysis. It is not investment advice. Verify data and conclusions against original company disclosures before making financial decisions.*
+*EquityLens AI is an independent financial research and document-analysis project. It is not investment advice. Validate data and conclusions against original company disclosures before making financial decisions.*
