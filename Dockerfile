@@ -10,4 +10,4 @@ COPY . .
 
 EXPOSE 8501
 
-CMD ["streamlit", "run", "market_intelligence/dashboard.py", "--server.port=8501", "--server.address=0.0.0.0"]
+CMD ["sh", "-c", "streamlit run market_intelligence/dashboard.py --server.port=$PORT --server.address=0.0.0.0"]
