@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.git/
+.env
+key.env
+data/raw/
+data/chroma_db/
+data/market/cache/
+*.pyc
+.DS_Store
