@@ -6,6 +6,10 @@ EquityLens AI combines a Streamlit market dashboard, financial statement analysi
 
 > **Project status:** Completed personal project with an actively developed codebase. Data availability and LLM output quality depend on external providers; this is a research and analysis tool, not an investment-advice or automated trading system.
 
+## Live Demo
+
+[Launch EquityLens AI](https://sailesh1717v-equitylens-ai-market-intelligencedashboard-tfwsvc.streamlit.app/)
+
 ## Highlights
 
 - **Market intelligence dashboard:** Scan an NSE equity universe, inspect market moves, and filter candidates using technical indicators and custom screening criteria.
