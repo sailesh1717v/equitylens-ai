@@ -6,6 +6,8 @@ try:
 except ImportError:
     go = None
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import tempfile
 import re
 from html import escape
